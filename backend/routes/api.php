@@ -78,6 +78,7 @@ Route::middleware(['auth:sanctum', 'active', 'maintenance', 'throttle:api'])->gr
     Route::apiResource('stores', StoreController::class)->except(['index'])->middleware('permission:manage_stores');
 
     Route::apiResource('invoices', InvoiceController::class)->only(['index', 'store', 'show', 'update'])->middleware('permission:create_invoice');
+    Route::patch('/invoices/{invoice}/number', [InvoiceController::class, 'updateNumber'])->middleware('permission:edit_invoice_number');
     Route::post('/invoices/{invoice}/void', [InvoiceController::class, 'void'])->middleware('permission:void_invoice');
     Route::delete('/invoices/{invoice}', [InvoiceController::class, 'destroy'])->middleware('role:Admin');
     Route::get('/invoices/{invoice}/pdf', [InvoiceController::class, 'pdf'])->middleware('permission:create_invoice');
@@ -104,5 +105,8 @@ Route::middleware(['auth:sanctum', 'active', 'maintenance', 'throttle:api'])->gr
 
     Route::get('/settings', [SettingController::class, 'index']);
     Route::put('/settings', [SettingController::class, 'update'])->middleware('permission:manage_settings');
+    Route::get('/accounting/status', [\App\Http\Controllers\Api\AccountingSyncController::class, 'status'])->middleware('permission:manage_settings');
+    Route::post('/accounting/sync', [\App\Http\Controllers\Api\AccountingSyncController::class, 'syncAll'])->middleware('permission:manage_settings');
+    Route::post('/accounting/retry', [\App\Http\Controllers\Api\AccountingSyncController::class, 'retry'])->middleware('permission:manage_settings');
     Route::post('/settings/maintenance', [SettingController::class, 'toggleMaintenance'])->middleware('permission:manage_settings');
 });

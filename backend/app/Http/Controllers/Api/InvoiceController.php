@@ -12,6 +12,7 @@ use App\Models\WhatsappOrder;
 use App\Models\Store;
 use App\Support\AmountInWords;
 use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\AccountingSync;
 use App\Support\ProductSearch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -188,6 +189,8 @@ class InvoiceController extends Controller
                 $invoice->payments()->update(['paid_at' => $soldAt]);
             }
 
+            AccountingSync::record($invoice, 'created');
+
             return $invoice;
         });
 
@@ -321,6 +324,8 @@ class InvoiceController extends Controller
                 $invoice->customer()->increment('current_due', $dueAmount);
             }
 
+            AccountingSync::record($invoice, 'updated');
+
             return $invoice;
         });
 
@@ -330,6 +335,29 @@ class InvoiceController extends Controller
     public function show(Invoice $invoice)
     {
         return $invoice->load(['items.product.brand', 'items.product.vehicleBrand', 'items.product.vehicleModel', 'customer', 'payments', 'creator:id,name']);
+    }
+
+    /**
+     * Change an invoice's number. Automatic numbering carries on as before and skips any number already used.
+     */
+    public function updateNumber(Request $request, Invoice $invoice)
+    {
+        $request->merge(['invoice_no' => trim((string) $request->input('invoice_no'))]);
+        $data = $request->validate([
+            'invoice_no' => ['required', 'string', 'max:50', 'regex:~^[A-Za-z0-9][A-Za-z0-9 /_.#-]*$~', Rule::unique('invoices', 'invoice_no')->ignore($invoice->id)],
+        ], [
+            'invoice_no.regex' => 'Use only letters, numbers, spaces and / - _ . #',
+            'invoice_no.unique' => 'Another invoice already has this number.',
+        ]);
+
+        if ($data['invoice_no'] !== $invoice->invoice_no) {
+            DB::transaction(function () use ($invoice, $data) {
+                $invoice->update($data);
+                AccountingSync::record($invoice, 'number_changed');
+            });
+        }
+
+        return response()->json($invoice->fresh(['items.product', 'customer']));
     }
 
     /** The store this invoice took the product from, so a return goes back to the same store. */
@@ -369,6 +397,7 @@ class InvoiceController extends Controller
             }
 
             $invoice->update(['status' => 'cancelled', 'due_amount' => 0]);
+            AccountingSync::record($invoice, 'voided');
         });
 
         return response()->json($invoice->fresh(['items.product', 'customer']));
@@ -403,6 +432,7 @@ class InvoiceController extends Controller
                 ],
             ]);
 
+            AccountingSync::record($invoice, 'deleted');
             $invoice->payments()->delete();
             $invoice->items()->delete();
             $invoice->delete();
@@ -685,15 +715,20 @@ class InvoiceController extends Controller
     {
         $row = DB::table('settings')->where('key', 'last_invoice_no')->lockForUpdate()->first();
 
-        $next = $row ? ((int) $row->value) + 1 : 1;
+        $next = $row ? (int) $row->value : 0;
+        $prefix = Setting::get('invoice_prefix', 'INV-');
+
+        // Skip numbers already taken by an invoice whose number was edited.
+        do {
+            $next++;
+            $number = $prefix.str_pad((string) $next, 5, '0', STR_PAD_LEFT);
+        } while (Invoice::where('invoice_no', $number)->exists());
 
         DB::table('settings')->updateOrInsert(
             ['key' => 'last_invoice_no'],
             ['value' => $next, 'updated_at' => now(), 'created_at' => now()]
         );
 
-        $prefix = Setting::get('invoice_prefix', 'INV-');
-
-        return $prefix.str_pad((string) $next, 5, '0', STR_PAD_LEFT);
+        return $number;
     }
 }

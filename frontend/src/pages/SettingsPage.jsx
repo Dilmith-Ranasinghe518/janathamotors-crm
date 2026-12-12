@@ -9,6 +9,7 @@ import {
 import { useAuth } from '../context/AuthContext'
 import { api, apiErrorMessage } from '../lib/api'
 import { Button, Card, Input, Modal, PageHeader } from '../components/ui'
+import { AccountingSyncCard } from '../components/AccountingSyncCard'
 
 function UpdatePasswordForm() {
   const [currentPassword, setCurrentPassword] = useState('')
@@ -496,6 +497,7 @@ export function SettingsPage() {
       <div className="flex flex-col gap-6">
         <UpdatePasswordForm />
         {can('manage_settings') && <CompanySettingsForm />}
+        {can('manage_settings') && <AccountingSyncCard />}
         {can('manage_settings') && <MaintenanceModeCard />}
       </div>
     </div>

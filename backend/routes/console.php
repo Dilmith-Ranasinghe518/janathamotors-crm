@@ -107,3 +107,29 @@ Artisan::command('activity-log:prune {--days=365}', function () {
 // Needs the server cron: * * * * * php /path/to/backend/artisan schedule:run
 \Illuminate\Support\Facades\Schedule::command('sanctum:prune-expired --hours=24')->daily();
 \Illuminate\Support\Facades\Schedule::command('activity-log:prune')->daily();
+
+/*
+ * Accounting system: send waiting invoice changes (runs every minute from the scheduler), and
+ * queue every existing invoice for the first full sync.
+ */
+Artisan::command('accounting:send', function () {
+    $result = \App\Support\AccountingSync::send();
+    $this->info("Sent {$result['sent']}, rejected {$result['rejected']}.".($result['error'] ? ' '.$result['error'] : ''));
+})->purpose('Send waiting invoice changes to the accounting system');
+
+Artisan::command('accounting:sync-existing', function () {
+    if (! \App\Support\AccountingSync::enabled()) {
+        $this->error('Set ACCOUNTING_WEBHOOK_URL and ACCOUNTING_WEBHOOK_SECRET in .env first.');
+
+        return 1;
+    }
+    $this->info(\App\Support\AccountingSync::queueAll().' invoice(s) queued. Sending…');
+    do {
+        $result = \App\Support\AccountingSync::send(500, 300);
+        $this->line("Sent {$result['sent']}, rejected {$result['rejected']}.".($result['error'] ? ' '.$result['error'] : ''));
+    } while ($result['sent'] > 0 && ! $result['error']);
+
+    return $result['error'] ? 1 : 0;
+})->purpose('Send every existing invoice to the accounting system');
+
+\Illuminate\Support\Facades\Schedule::command('accounting:send')->everyMinute()->withoutOverlapping(5);

@@ -42,6 +42,18 @@ export function InvoiceDetailPage() {
     onError: (err) => alert(apiErrorMessage(err, 'Could not delete the invoice.')),
   })
 
+  const [numberOpen, setNumberOpen] = useState(false)
+  const [newNumber, setNewNumber] = useState('')
+  const [numberError, setNumberError] = useState('')
+  const numberMutation = useMutation({
+    mutationFn: () => api.patch(`/invoices/${id}/number`, { invoice_no: newNumber }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['invoices'] })
+      setNumberOpen(false)
+    },
+    onError: (err) => setNumberError(apiErrorMessage(err, 'Could not change the invoice number.')),
+  })
+
   const voidMutation = useMutation({
     mutationFn: () => api.post(`/invoices/${id}/void`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['invoices', id] }),
@@ -81,6 +93,18 @@ export function InvoiceDetailPage() {
                 <span>Edit Invoice</span>
               </Link>
             )}
+            {can('edit_invoice_number') && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setNewNumber(invoice.invoice_no)
+                  setNumberError('')
+                  setNumberOpen(true)
+                }}
+              >
+                Change number
+              </Button>
+            )}
             <Button variant="secondary" onClick={() => downloadPdf('normal')} disabled={Boolean(downloading)}>
               {downloading === 'normal' ? 'Preparing…' : 'PDF'}
             </Button>
@@ -115,6 +139,31 @@ export function InvoiceDetailPage() {
           </>
         }
       />
+
+      {numberOpen && (
+        <Modal title="Change invoice number" onClose={() => setNumberOpen(false)}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              setNumberError('')
+              numberMutation.mutate()
+            }}
+            className="flex flex-col gap-4"
+          >
+            <Input label="Invoice number" required maxLength={50} value={newNumber} onChange={(e) => setNewNumber(e.target.value)} />
+            <p className="text-xs text-[var(--muted)]">
+              Copies already printed or sent keep the old number. New invoices carry on from the normal sequence.
+            </p>
+            {numberError && <p className="text-sm text-[var(--critical)]">{numberError}</p>}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setNumberOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={numberMutation.isPending || !newNumber.trim() || newNumber.trim() === invoice.invoice_no}>
+                {numberMutation.isPending ? 'Saving…' : 'Save number'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
 
       <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Card className="p-4">

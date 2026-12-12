@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
+use App\Support\AccountingSync;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -41,6 +42,8 @@ class PaymentController extends Controller
             if ($invoice->customer_id) {
                 $invoice->customer()->decrement('current_due', $data['amount']);
             }
+
+            AccountingSync::record($invoice, 'payment');
 
             return $payment;
         });

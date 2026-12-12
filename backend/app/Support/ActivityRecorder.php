@@ -17,7 +17,7 @@ class ActivityRecorder
     /** Records kept per request; a bulk job (import, flush) is summarised beyond this. */
     private const LIMIT = 300;
 
-    private const SKIP_MODELS = [AuditLog::class, PersonalAccessToken::class];
+    private const SKIP_MODELS = [AuditLog::class, PersonalAccessToken::class, \App\Models\AccountingOutbox::class];
 
     private const HIDDEN = ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'];
 

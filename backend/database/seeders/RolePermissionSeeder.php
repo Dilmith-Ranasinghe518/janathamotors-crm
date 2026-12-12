@@ -24,6 +24,7 @@ class RolePermissionSeeder extends Seeder
             'manage_suppliers',
             'create_invoice',
             'void_invoice',
+            'edit_invoice_number',
             'apply_discount_over_limit',
             'manage_customers',
             'manage_stores',
