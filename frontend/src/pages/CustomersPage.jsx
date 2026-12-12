@@ -34,6 +34,7 @@ export function CustomersPage() {
   const deleteMutation = useMutation({
     mutationFn: (id) => api.delete(`/customers/${id}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['customers'] }),
+    onError: (err) => window.alert(apiErrorMessage(err, 'Could not delete the customer.')),
   })
 
   function openCreate() {
@@ -106,6 +107,7 @@ export function CustomersPage() {
                   <td className="px-4 py-3 text-right">
                     {can('manage_customers') && (
                       <>
+                        <Link to={`/customers/${c.id}`} className="mr-3 text-xs font-semibold text-[var(--accent-2)] hover:underline">History</Link>
                         <button onClick={() => openEdit(c)} className="mr-3 text-xs font-semibold text-[var(--accent-2)] hover:underline">Edit</button>
                         <button
                           onClick={() => window.confirm(`Delete ${c.name}?`) && deleteMutation.mutate(c.id)}

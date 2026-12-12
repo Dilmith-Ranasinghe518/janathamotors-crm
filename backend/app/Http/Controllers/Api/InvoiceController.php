@@ -100,30 +100,9 @@ class InvoiceController extends Controller
             $customerPhone = ! empty($data['customer_phone']) ? trim($data['customer_phone']) : null;
             $vehicleNo = ! empty($data['vehicle_no']) ? trim($data['vehicle_no']) : null;
 
-            // Auto-create or resolve Customer if customer_name is provided without customer_id
-            if (! $customerId && $customerName) {
-                $customer = Customer::query()
-                    ->when($customerPhone, fn ($q) => $q->where('phone', $customerPhone))
-                    ->orWhere('name', $customerName)
-                    ->first();
-
-                if (! $customer) {
-                    $customer = Customer::create([
-                        'name' => $customerName,
-                        'phone' => $customerPhone,
-                        'vehicle_no' => $vehicleNo,
-                        'is_active' => true,
-                    ]);
-                } else {
-                    if ($vehicleNo && empty($customer->vehicle_no)) {
-                        $customer->update(['vehicle_no' => $vehicleNo]);
-                    }
-                    if ($customerPhone && empty($customer->phone)) {
-                        $customer->update(['phone' => $customerPhone]);
-                    }
-                }
-
-                $customerId = $customer->id;
+            // Link the sale to its customer (created if new), so it shows in their purchase history.
+            if (! $customerId && ($customerName || $customerPhone)) {
+                $customerId = Customer::forSale($customerName, $customerPhone, $vehicleNo)?->id;
             }
 
             $subtotal = collect($data['items'])->sum(
@@ -275,21 +254,8 @@ class InvoiceController extends Controller
             $customerPhone = ! empty($data['customer_phone']) ? trim($data['customer_phone']) : null;
             $vehicleNo = ! empty($data['vehicle_no']) ? trim($data['vehicle_no']) : null;
 
-            if (! $customerId && $customerName) {
-                $customer = Customer::query()
-                    ->when($customerPhone, fn ($q) => $q->where('phone', $customerPhone))
-                    ->orWhere('name', $customerName)
-                    ->first();
-
-                if (! $customer) {
-                    $customer = Customer::create([
-                        'name' => $customerName,
-                        'phone' => $customerPhone,
-                        'vehicle_no' => $vehicleNo,
-                        'is_active' => true,
-                    ]);
-                }
-                $customerId = $customer->id;
+            if (! $customerId && ($customerName || $customerPhone)) {
+                $customerId = Customer::forSale($customerName, $customerPhone, $vehicleNo)?->id;
             }
 
             // Delete old line items

@@ -71,6 +71,7 @@ Route::middleware(['auth:sanctum', 'active', 'maintenance', 'throttle:api'])->gr
     // Reading the customer / store lists is also needed by pages that are not the Customers or
     // Stores page (billing, inventory, transfers, shipments, reports); changing them is not.
     Route::get('/customers', [CustomerController::class, 'index'])->middleware('permission:manage_customers|create_invoice');
+    Route::get('/customers/{customer}/history', [CustomerController::class, 'history'])->middleware('permission:manage_customers');
     Route::apiResource('customers', CustomerController::class)->except(['index'])->middleware('permission:manage_customers');
     Route::get('/stores', [StoreController::class, 'index'])
         ->middleware('permission:manage_stores|manage_products|manage_stock|create_invoice|manage_shipments|view_reports|create_stock_transfer');
