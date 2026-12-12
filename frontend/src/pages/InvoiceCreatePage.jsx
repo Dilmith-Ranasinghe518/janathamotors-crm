@@ -257,7 +257,7 @@ function ProductSearchInput({ products, productsLoading, line, index, onSelectPr
                       : 'bg-[var(--critical-soft)] text-[var(--critical)]'
                   }`}
                 >
-                  {product.stock_on_hand > 0 ? `${product.stock_on_hand} in stock` : 'Out of Stock'}
+                  {product.stock_on_hand > 0 ? `${product.stock_on_hand} in stock` : `Out of Stock${product.stock_on_hand < 0 ? ` (${product.stock_on_hand})` : ''}`}
                 </span>
               </div>
             </li>
@@ -626,7 +626,7 @@ export function InvoiceCreatePage() {
             <div className="flex flex-col gap-4">
               {lines.map((line, index) => {
                 const product = line.product_data || products.find((p) => String(p.id) === String(line.product_id))
-                const isOverStock = product && Number(line.quantity) > product.stock_on_hand
+                const isOverStock = product && Number(line.quantity) > Number(product.stock_on_hand ?? 0)
                 const lineSubtotal = (Number(line.quantity) || 0) * (Number(line.unit_price) || 0) - (Number(line.discount) || 0)
 
                 return (
@@ -650,7 +650,10 @@ export function InvoiceCreatePage() {
                           {isOverStock ? (
                             <span className="flex items-center gap-1 font-bold text-[var(--critical)] bg-[var(--critical-soft)] px-2.5 py-0.5 rounded-full">
                               <AlertTriangle className="h-3 w-3" />
-                              <span>Exceeds Stock ({product.stock_on_hand} avail)</span>
+                              <span>
+                                Stock: {Number(product.stock_on_hand ?? 0)}
+                                {!isEdit && ` → ${Number(product.stock_on_hand ?? 0) - Number(line.quantity)} after this sale`}
+                              </span>
                             </span>
                           ) : (
                             <span className="font-medium text-[var(--muted)]">

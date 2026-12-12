@@ -92,15 +92,8 @@ class InvoiceController extends Controller
         $invoice = DB::transaction(function () use (&$data, $request, $clientRef, $offlineSale) {
             $newItemStock = $this->createProductsFromLines($data['items'], $data['store_id'] ?? null, $request);
 
-            foreach ($data['items'] as $item) {
-                $product = Product::findOrFail($item['product_id']);
-                // An offline sale has already happened at the counter: record it even if stock went short.
-                if (! $offlineSale && $product->stock_on_hand < $item['quantity']) {
-                    throw ValidationException::withMessages([
-                        'items' => ["Not enough stock for {$product->name} (available: {$product->stock_on_hand})."],
-                    ]);
-                }
-            }
+            // Stock is not a limit: selling more than is on hand takes the product below zero
+            // until a purchase or adjustment brings it back.
 
             $customerId = $data['customer_id'] ?? null;
             $customerName = ! empty($data['customer_name']) ? trim($data['customer_name']) : null;
@@ -262,6 +255,7 @@ class InvoiceController extends Controller
             foreach ($invoice->items as $oldItem) {
                 StockLedger::create([
                     'product_id' => $oldItem->product_id,
+                    'store_id' => $this->soldFromStore($invoice, $oldItem->product_id),
                     'type' => 'return',
                     'quantity' => $oldItem->quantity,
                     'reference_type' => Invoice::class,
@@ -269,16 +263,6 @@ class InvoiceController extends Controller
                     'created_by' => $request->user()->id,
                     'note' => 'Stock restored for invoice edit',
                 ]);
-            }
-
-            // Check stock availability for new/updated items
-            foreach ($data['items'] as $item) {
-                $product = Product::findOrFail($item['product_id']);
-                if ($product->fresh()->stock_on_hand < $item['quantity']) {
-                    throw ValidationException::withMessages([
-                        'items' => ["Not enough stock for {$product->name} (available: {$product->stock_on_hand})."],
-                    ]);
-                }
             }
 
             // Revert customer due balance if invoice had a customer
@@ -357,6 +341,7 @@ class InvoiceController extends Controller
 
                 StockLedger::create([
                     'product_id' => $item['product_id'],
+                    'store_id' => $invoice->store_id ?? Product::whereKey($item['product_id'])->value('store_id'),
                     'type' => 'sale',
                     'quantity' => -$item['quantity'],
                     'reference_type' => Invoice::class,
@@ -381,6 +366,18 @@ class InvoiceController extends Controller
         return $invoice->load(['items.product.brand', 'items.product.vehicleBrand', 'items.product.vehicleModel', 'customer', 'payments', 'creator:id,name']);
     }
 
+    /** The store this invoice took the product from, so a return goes back to the same store. */
+    private function soldFromStore(Invoice $invoice, int $productId): ?int
+    {
+        return StockLedger::where('reference_type', Invoice::class)
+            ->where('reference_id', $invoice->id)
+            ->where('product_id', $productId)
+            ->where('type', 'sale')
+            ->whereNotNull('store_id')
+            ->latest('id')
+            ->value('store_id');
+    }
+
     public function void(Invoice $invoice)
     {
         if ($invoice->status === 'cancelled') {
@@ -391,6 +388,7 @@ class InvoiceController extends Controller
             foreach ($invoice->items as $item) {
                 StockLedger::create([
                     'product_id' => $item->product_id,
+                    'store_id' => $this->soldFromStore($invoice, $item->product_id),
                     'type' => 'return',
                     'quantity' => $item->quantity,
                     'reference_type' => Invoice::class,
