@@ -181,7 +181,7 @@ export function InvoicesPage() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search invoice no, customer, phone, vehicle no…"
+            placeholder="Search invoice no, customer, vehicle no, part no or item…"
             className="w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] py-2 pl-9 pr-3 text-sm text-[var(--ink)] outline-none focus:border-[var(--accent)]"
           />
         </div>

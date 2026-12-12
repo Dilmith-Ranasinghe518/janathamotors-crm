@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2, Truck, Building2 } from 'lucide-react'
 import { api, apiErrorMessage } from '../lib/api'
 import { Button, Card, EmptyState, Input, Modal, PageHeader, Select } from '../components/ui'
+import { ProductSelect } from '../components/ProductSelect'
+import { useAllProducts } from '../lib/useAllProducts'
 import { useAuth } from '../context/AuthContext'
 
 const emptySupplier = { name: '', phone: '', email: '', address: '' }
@@ -21,7 +23,7 @@ export function SuppliersPage() {
 
   const suppliersQuery = useQuery({ queryKey: ['suppliers'], queryFn: () => api.get('/suppliers').then((r) => r.data) })
   const purchasesQuery = useQuery({ queryKey: ['purchases'], queryFn: () => api.get('/purchases').then((r) => r.data) })
-  const productsQuery = useQuery({ queryKey: ['products', 'all'], queryFn: () => api.get('/products').then((r) => r.data) })
+  const productsQuery = useAllProducts()
 
   const suppliers = suppliersQuery.data?.data ?? []
   const purchases = purchasesQuery.data?.data ?? []
@@ -203,25 +205,16 @@ export function SuppliersPage() {
                 return (
                   <div key={index} className="flex flex-col gap-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 shadow-xs">
                     <div className="grid grid-cols-12 gap-3 items-end">
-                      <Select
+                      <ProductSelect
                         label="Product / Part"
                         className="col-span-12 md:col-span-6"
+                        products={products}
                         value={line.product_id}
-                        onChange={(e) => {
-                          const prod = products.find((p) => String(p.id) === String(e.target.value))
-                          updateLine(index, {
-                            product_id: e.target.value,
-                            unit_cost: prod ? prod.cost_price : line.unit_cost,
-                          })
+                        onChange={(productId) => {
+                          const prod = products.find((p) => String(p.id) === productId)
+                          updateLine(index, { product_id: productId, unit_cost: prod ? prod.cost_price : line.unit_cost })
                         }}
-                      >
-                        <option value="">Select product…</option>
-                        {products.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name} {p.brand ? `[${p.brand.name}]` : ''} — {p.item_no}{p.part_no ? ` / ${p.part_no}` : ''} (Current Stock: {p.stock_on_hand})
-                          </option>
-                        ))}
-                      </Select>
+                      />
 
                       <Input
                         label="Qty"

@@ -99,14 +99,23 @@ export function ProductsPage() {
   const [perPage, setPerPage] = useState(50)
   // Click a column header: ascending, click again: descending.
   const [sort, setSort] = useState({ column: 'item_code', dir: 'asc' })
+  // While searching, the best matches come first unless a column header is clicked.
+  const [sortPicked, setSortPicked] = useState(false)
+  const byRelevance = Boolean(search.trim()) && !sortPicked
+  const sortParams = byRelevance ? {} : { sort: sort.column, dir: sort.dir }
+  useEffect(() => {
+    if (!search.trim()) setSortPicked(false)
+  }, [search])
   function toggleSort(column) {
+    setSortPicked(true)
+    if (byRelevance) return setSort({ column, dir: 'asc' })
     setSort((s) => (s.column === column ? { column, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { column, dir: 'asc' }))
   }
 
   // Any change to the search or filters starts again from the first page.
   useEffect(() => {
     setPage(1)
-  }, [search, selectedStoreId, selectedCategoryId, vehicleFilter, lowStockOnly, source, perPage, sort])
+  }, [search, selectedStoreId, selectedCategoryId, vehicleFilter, lowStockOnly, source, perPage, sort, byRelevance])
 
   const vehicleParams = vehicleFilter.startsWith('b:')
     ? { vehicle_brand_id: vehicleFilter.slice(2) }
@@ -115,7 +124,7 @@ export function ProductsPage() {
       : {}
 
   const productsQuery = useQuery({
-    queryKey: ['products', search, selectedStoreId, selectedCategoryId, vehicleFilter, lowStockOnly, source, sort, page, perPage],
+    queryKey: ['products', search, selectedStoreId, selectedCategoryId, vehicleFilter, lowStockOnly, source, sort, byRelevance, page, perPage],
     placeholderData: (prev) => prev,
     queryFn: () =>
       api
@@ -123,8 +132,7 @@ export function ProductsPage() {
           params: {
             page,
             per_page: perPage,
-            sort: sort.column,
-            dir: sort.dir,
+            ...sortParams,
             search: search || undefined,
             store_id: selectedStoreId || undefined,
             category_id: selectedCategoryId || undefined,
@@ -277,8 +285,7 @@ export function ProductsPage() {
             ...vehicleParams,
             low_stock: lowStockOnly || undefined,
             source: source || undefined,
-            sort: sort.column,
-            dir: sort.dir,
+            ...sortParams,
           },
         })
         all.push(...data.data)
@@ -307,10 +314,11 @@ export function ProductsPage() {
         params: {
           search: search || undefined,
           store_id: selectedStoreId || undefined,
+          category_id: selectedCategoryId || undefined,
+          ...vehicleParams,
           low_stock: lowStockOnly || undefined,
           source: source || undefined,
-          sort: sort.column,
-          dir: sort.dir,
+          ...sortParams,
         },
         responseType: 'blob',
       })
@@ -550,16 +558,16 @@ export function ProductsPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-[var(--line)] text-left text-xs uppercase tracking-wide text-[var(--muted)] bg-[var(--paper)]/50">
-                <SortHeader label="Item Code" column="item_code" sort={sort} onSort={toggleSort} />
-                <SortHeader label="Part No" column="part_no" sort={sort} onSort={toggleSort} />
+                <SortHeader label="Item Code" column="item_code" sort={byRelevance ? {} : sort} onSort={toggleSort} />
+                <SortHeader label="Part No" column="part_no" sort={byRelevance ? {} : sort} onSort={toggleSort} />
                 <th className="hidden px-4 py-3 whitespace-nowrap sm:table-cell">QR</th>
-                <SortHeader label="Name & Brand" column="name" sort={sort} onSort={toggleSort} className="min-w-[220px] sm:min-w-[280px]" />
-                <SortHeader label="Store Location" column="store" sort={sort} onSort={toggleSort} />
-                <SortHeader label="Vehicle Compatibility" column="vehicle" sort={sort} onSort={toggleSort} />
-                <SortHeader label="Stock" column="stock" sort={sort} onSort={toggleSort} align="right" />
-                <SortHeader label="Cost" column="cost_price" sort={sort} onSort={toggleSort} align="right" />
-                <SortHeader label="Price" column="selling_price" sort={sort} onSort={toggleSort} align="right" />
-                <SortHeader label="Added" column="created_at" sort={sort} onSort={toggleSort} />
+                <SortHeader label="Name & Brand" column="name" sort={byRelevance ? {} : sort} onSort={toggleSort} className="min-w-[220px] sm:min-w-[280px]" />
+                <SortHeader label="Store Location" column="store" sort={byRelevance ? {} : sort} onSort={toggleSort} />
+                <SortHeader label="Vehicle Compatibility" column="vehicle" sort={byRelevance ? {} : sort} onSort={toggleSort} />
+                <SortHeader label="Stock" column="stock" sort={byRelevance ? {} : sort} onSort={toggleSort} align="right" />
+                <SortHeader label="Cost" column="cost_price" sort={byRelevance ? {} : sort} onSort={toggleSort} align="right" />
+                <SortHeader label="Price" column="selling_price" sort={byRelevance ? {} : sort} onSort={toggleSort} align="right" />
+                <SortHeader label="Added" column="created_at" sort={byRelevance ? {} : sort} onSort={toggleSort} />
                 <th className="px-4 py-3 whitespace-nowrap text-right">Actions</th>
               </tr>
             </thead>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Models\WhatsappOrder;
+use App\Support\ProductSearch;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -27,7 +28,8 @@ class WhatsappOrderController extends Controller
                     ->orWhere('customer_phone', 'like', $term)
                     ->orWhere('vehicle_no', 'like', $term)
                     ->orWhere('driver_name', 'like', $term)
-                    ->orWhereHas('invoice', fn ($iq) => $iq->where('invoice_no', 'like', $term)));
+                    ->orWhereHas('invoice', fn ($iq) => $iq->where('invoice_no', 'like', $term))
+                    ->tap(fn ($q) => ProductSearch::orWhereContains($q, 'invoice.items', (string) $request->string('search'))));
             })
             ->latest('order_date')
             ->latest('id')
@@ -83,7 +85,8 @@ class WhatsappOrderController extends Controller
                 $q->where(fn ($q) => $q->where('invoice_no', 'like', $term)
                     ->orWhere('customer_name', 'like', $term)
                     ->orWhere('customer_phone', 'like', $term)
-                    ->orWhereHas('customer', fn ($cq) => $cq->where('name', 'like', $term)->orWhere('phone', 'like', $term)));
+                    ->orWhereHas('customer', fn ($cq) => $cq->where('name', 'like', $term)->orWhere('phone', 'like', $term))
+                    ->tap(fn ($q) => ProductSearch::orWhereContains($q, 'items', (string) $request->string('search'))));
             })
             ->latest()
             ->limit(20)

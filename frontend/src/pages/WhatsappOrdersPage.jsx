@@ -196,7 +196,7 @@ export function WhatsappOrdersPage() {
         <div className="relative w-full sm:w-80">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
           <input
-            placeholder="Search order, invoice, customer, tracking…"
+            placeholder="Search order, invoice, customer, tracking, part no…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] py-2 pl-9 pr-3 text-sm text-[var(--ink)] outline-none focus:border-[var(--accent)]"
@@ -464,7 +464,7 @@ function InvoicePicker({ selected, onSelect }) {
             setOpen(true)
           }}
           onFocus={() => setOpen(true)}
-          placeholder="Search invoice no, customer name or phone…"
+          placeholder="Search invoice no, customer, phone or part no…"
           className="w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] py-2 pl-9 pr-3 text-[var(--ink)] outline-none focus:border-[var(--accent)]"
         />
       </div>

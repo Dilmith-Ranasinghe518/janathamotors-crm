@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\StockLedger;
 use App\Models\StockTransfer;
+use App\Support\ProductSearch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -38,6 +39,7 @@ class StockTransferController extends Controller
                   ->orWhere('po_no', 'like', '%'.$search.'%')
                   ->orWhereHas('fromStore', fn ($sq) => $sq->where('name', 'like', '%'.$search.'%')->orWhere('code', 'like', '%'.$search.'%'))
                   ->orWhereHas('toStore', fn ($sq) => $sq->where('name', 'like', '%'.$search.'%')->orWhere('code', 'like', '%'.$search.'%'));
+                ProductSearch::orWhereContains($q, 'items', (string) $search);
             });
         }
 

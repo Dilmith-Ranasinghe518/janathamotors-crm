@@ -12,6 +12,7 @@ use App\Models\WhatsappOrder;
 use App\Models\Store;
 use App\Support\AmountInWords;
 use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\ProductSearch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -39,7 +40,8 @@ class InvoiceController extends Controller
                     ->orWhere('customer_name', 'like', $term)
                     ->orWhere('customer_phone', 'like', $term)
                     ->orWhere('vehicle_no', 'like', $term)
-                    ->orWhereHas('customer', fn ($cq) => $cq->where('name', 'like', $term)->orWhere('phone', 'like', $term)));
+                    ->orWhereHas('customer', fn ($cq) => $cq->where('name', 'like', $term)->orWhere('phone', 'like', $term))
+                    ->tap(fn ($q) => ProductSearch::orWhereContains($q, 'items', (string) $request->string('search'))));
             })
             ->latest()
             ->latest('id')

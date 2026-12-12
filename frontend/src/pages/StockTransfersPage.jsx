@@ -6,7 +6,10 @@ import { api, apiErrorMessage } from '../lib/api'
 import { Button, Card, EmptyState, Input, Modal, PageHeader, Select } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { QrScanBar } from '../components/QrScanner'
+import { ProductSelect } from '../components/ProductSelect'
 import { codeFromQr } from '../lib/qr'
+import { exactCodeMatches } from '../lib/productSearch'
+import { useAllProducts } from '../lib/useAllProducts'
 
 const blankLine = { product_id: '', quantity: 1, notes: '' }
 
@@ -46,10 +49,7 @@ export function StockTransfersPage() {
     queryFn: () => api.get('/stores', { params: { all: true } }).then((r) => r.data),
   })
 
-  const productsQuery = useQuery({
-    queryKey: ['products', 'all'],
-    queryFn: () => api.get('/products', { params: { per_page: 1000 } }).then((r) => r.data),
-  })
+  const productsQuery = useAllProducts()
 
   const transfersQuery = useQuery({
     queryKey: ['stock-transfers', search, filterFromStore, filterToStore],
@@ -121,10 +121,12 @@ export function StockTransfersPage() {
   }
 
   function handleScan(code) {
-    const needle = String(codeFromQr(code)).trim().toLowerCase()
-    const product =
-      products.find((p) => p.item_code?.toLowerCase() === needle) ||
-      products.find((p) => p.item_no?.toLowerCase() === needle || p.part_no?.toLowerCase() === needle)
+    const matches = exactCodeMatches(products, codeFromQr(code))
+    if (matches.length > 1) {
+      setScanMessage({ ok: false, text: `${matches.length} products share "${code}". Pick the right one in the item list below.` })
+      return
+    }
+    const [product] = matches
 
     if (!product) {
       setScanMessage({ ok: false, text: `No product found for "${code}".` })
@@ -218,7 +220,7 @@ export function StockTransfersPage() {
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-[var(--muted)]" />
             <input
               type="text"
-              placeholder="Search transfer no or store..."
+              placeholder="Search transfer no, store, part no or item…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] pl-9 pr-3 py-2 text-sm outline-none focus:border-[var(--accent)] transition"
@@ -438,19 +440,13 @@ export function StockTransfersPage() {
               {lines.map((line, idx) => (
                 <div key={idx} className="flex flex-wrap items-end gap-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3">
                   <div className="flex-1 min-w-[220px]">
-                    <Select
+                    <ProductSelect
                       label={`Item ${idx + 1} *`}
+                      products={products}
                       value={line.product_id}
-                      onChange={(e) => updateLine(idx, { product_id: e.target.value })}
+                      onChange={(product_id) => updateLine(idx, { product_id })}
                       required
-                    >
-                      <option value="">— Select Inventory Product —</option>
-                      {products.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.item_no}{p.part_no ? ` / ${p.part_no}` : ''} | {p.name} (Stock: {p.stock_on_hand})
-                        </option>
-                      ))}
-                    </Select>
+                    />
                   </div>
 
                   <div className="w-28">

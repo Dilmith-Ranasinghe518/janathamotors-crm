@@ -11,6 +11,7 @@ use App\Models\StockTransfer;
 use App\Models\Store;
 use App\Models\VehicleBrand;
 use App\Models\VehicleModel;
+use App\Support\ProductSearch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -30,21 +31,7 @@ class ProductController extends Controller
                 ->orWhere('parent_id', $request->input('category_id'))->pluck('id')))
             ->when($request->filled('vehicle_brand_id'), fn ($q) => $this->filterByVehicle($q, VehicleModel::where('vehicle_brand_id', $request->input('vehicle_brand_id'))->get(), (int) $request->input('vehicle_brand_id')))
             ->when($request->filled('vehicle_model_id'), fn ($q) => $this->filterByVehicle($q, VehicleModel::whereKey($request->input('vehicle_model_id'))->get()))
-            ->when($request->string('search')->isNotEmpty(), function ($q) use ($request) {
-                $term = '%'.$request->string('search').'%';
-                $q->where(fn ($q) => $q->where('name', 'like', $term)
-                    ->orWhere('item_no', 'like', $term)
-                    ->orWhere('part_no', 'like', $term)
-                    ->orWhere('item_code', 'like', $term)
-                    ->orWhere('compatible_models', 'like', $term)
-                    ->orWhere('shelf_location', 'like', $term)
-                    ->orWhereHas('category', fn ($cq) => $cq->where('name', 'like', $term))
-                    ->orWhereHas('brand', fn ($bq) => $bq->where('name', 'like', $term))
-                    ->orWhereHas('vehicleBrand', fn ($vbq) => $vbq->where('name', 'like', $term))
-                    ->orWhereHas('vehicleModel', fn ($vmq) => $vmq->where('name', 'like', $term))
-                    ->orWhereHas('store', fn ($sq) => $sq->where('name', 'like', $term)->orWhere('code', 'like', $term)->orWhere('location', 'like', $term))
-                );
-            })
+            ->when($request->filled('search'), fn ($q) => ProductSearch::filter($q, (string) $request->string('search')))
             ->when($request->boolean('low_stock'), fn ($q) => $q->whereRaw(
                 '(select coalesce(sum(quantity), 0) from stock_ledger where stock_ledger.product_id = products.id) <= products.reorder_level'
             ))
@@ -194,6 +181,14 @@ class ProductController extends Controller
             ->orderByRaw("CAST({$column} AS UNSIGNED) {$dir}")
             ->orderBy($column, $dir);
 
+        // A search without a chosen column lists the best matches first, then by Item Code.
+        if ($request->filled('search') && ! $request->filled('sort')) {
+            ProductSearch::orderByRelevance($query, (string) $request->string('search'));
+            $numeric('products.item_code')->orderBy('products.name')->orderBy('products.id');
+
+            return;
+        }
+
         match ($request->input('sort')) {
             'item_no' => $numeric('products.item_no'),
             'item_code' => $numeric('products.item_code'),
@@ -272,20 +267,12 @@ class ProductController extends Controller
             ->when(! $request->boolean('include_inactive'), fn ($q) => $q->where('is_active', true))
             ->when($request->filled('source'), fn ($q) => $q->where('source', $request->input('source')))
             ->when($request->filled('store_id'), fn ($q) => $q->where('store_id', $request->input('store_id')))
-            ->when($request->string('search')->isNotEmpty(), function ($q) use ($request) {
-                $term = '%'.$request->string('search').'%';
-                $q->where(fn ($q) => $q->where('name', 'like', $term)
-                    ->orWhere('item_no', 'like', $term)
-                    ->orWhere('part_no', 'like', $term)
-                    ->orWhere('item_code', 'like', $term)
-                    ->orWhere('compatible_models', 'like', $term)
-                    ->orWhere('shelf_location', 'like', $term)
-                    ->orWhereHas('brand', fn ($bq) => $bq->where('name', 'like', $term))
-                    ->orWhereHas('vehicleBrand', fn ($vbq) => $vbq->where('name', 'like', $term))
-                    ->orWhereHas('vehicleModel', fn ($vmq) => $vmq->where('name', 'like', $term))
-                    ->orWhereHas('store', fn ($sq) => $sq->where('name', 'like', $term)->orWhere('code', 'like', $term)->orWhere('location', 'like', $term))
-                );
-            })
+            // A parent category also matches the products in its sub-categories.
+            ->when($request->filled('category_id'), fn ($q) => $q->whereIn('category_id', \App\Models\Category::where('id', $request->input('category_id'))
+                ->orWhere('parent_id', $request->input('category_id'))->pluck('id')))
+            ->when($request->filled('vehicle_brand_id'), fn ($q) => $this->filterByVehicle($q, VehicleModel::where('vehicle_brand_id', $request->input('vehicle_brand_id'))->get(), (int) $request->input('vehicle_brand_id')))
+            ->when($request->filled('vehicle_model_id'), fn ($q) => $this->filterByVehicle($q, VehicleModel::whereKey($request->input('vehicle_model_id'))->get()))
+            ->when($request->filled('search'), fn ($q) => ProductSearch::filter($q, (string) $request->string('search')))
             ->when($request->boolean('low_stock'), fn ($q) => $q->whereRaw(
                 '(select coalesce(sum(quantity), 0) from stock_ledger where stock_ledger.product_id = products.id) <= products.reorder_level'
             ))

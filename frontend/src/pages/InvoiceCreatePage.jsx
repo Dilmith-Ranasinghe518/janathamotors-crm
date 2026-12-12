@@ -19,6 +19,8 @@ import {
 } from 'lucide-react'
 import { api, apiErrorMessage } from '../lib/api'
 import { codeFromQr } from '../lib/qr'
+import { searchProducts } from '../lib/productSearch'
+import { useAllProducts } from '../lib/useAllProducts'
 import { Button, Card, PageHeader } from '../components/ui'
 import { CustomerSelect } from '../components/CustomerSelect'
 
@@ -115,7 +117,7 @@ function CustomerSearchInput({ customers, customerName, onSelectCustomer, onName
 /**
  * Product Auto-suggest Input Component with Item No / Part No / Item Code search
  */
-function ProductSearchInput({ products, line, index, onSelectProduct, onClearProduct, onCreateNew }) {
+function ProductSearchInput({ products, productsLoading, line, index, onSelectProduct, onClearProduct, onCreateNew }) {
   const [query, setQuery] = useState(line.product_name || '')
   const [isOpen, setIsOpen] = useState(false)
   const wrapperRef = useRef(null)
@@ -131,17 +133,7 @@ function ProductSearchInput({ products, line, index, onSelectProduct, onClearPro
       // A scanned QR label: match its Item Code exactly.
       return products.filter((p) => p.item_code?.toLowerCase() === scanned.toLowerCase())
     }
-    const q = query.toLowerCase()
-    return products
-      .filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          p.item_no.toLowerCase().includes(q) ||
-          (p.part_no && p.part_no.toLowerCase().includes(q)) ||
-          (p.item_code && p.item_code.toLowerCase().includes(q)) ||
-          (p.vehicle_model && p.vehicle_model.name.toLowerCase().includes(q))
-      )
-      .slice(0, 10)
+    return searchProducts(products, query).slice(0, 30)
   }, [products, query, line.product_id, line.new_product_name])
   const isScan = codeFromQr(query) !== query
   const isPicked = Boolean(line.product_id || line.new_product_name)
@@ -203,7 +195,13 @@ function ProductSearchInput({ products, line, index, onSelectProduct, onClearPro
       {isOpen && !isPicked && query.trim() && (filteredProducts.length > 0 || !isScan) && (
         <ul className="absolute left-0 right-0 z-50 mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-1.5 shadow-2xl">
           {filteredProducts.length === 0 && (
-            <li className="px-3 py-2 text-xs text-[var(--muted)]">No matching product in inventory.</li>
+            <li className="px-3 py-2 text-xs text-[var(--muted)]">
+              {productsLoading
+                ? 'Loading products…'
+                : products.length === 0
+                  ? 'The product list is not on this device. Go online and open this page once.'
+                  : 'No matching product in inventory.'}
+            </li>
           )}
           {filteredProducts.map((product) => (
             <li
@@ -311,7 +309,7 @@ export function InvoiceCreatePage() {
   const [error, setError] = useState('')
 
   const customersQuery = useQuery({ queryKey: ['customers', 'all'], queryFn: () => api.get('/customers').then((r) => r.data) })
-  const productsQuery = useQuery({ queryKey: ['products', 'all'], queryFn: () => api.get('/products', { params: { per_page: 1000 } }).then((r) => r.data) })
+  const productsQuery = useAllProducts()
   const vehicleModelsQuery = useQuery({ queryKey: ['vehicle-models'], queryFn: () => api.get('/vehicle-models').then((r) => r.data) })
   const settingsQuery = useQuery({ queryKey: ['settings'], queryFn: () => api.get('/settings').then((r) => r.data) })
 
@@ -667,6 +665,7 @@ export function InvoiceCreatePage() {
                       <div className="col-span-3 md:col-span-5">
                         <ProductSearchInput
                           products={products}
+                          productsLoading={productsQuery.isLoading}
                           line={line}
                           index={index}
                           onSelectProduct={handleSelectProduct}

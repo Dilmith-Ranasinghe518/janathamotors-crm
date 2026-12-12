@@ -6,9 +6,10 @@ import { ChevronDown, Search, X } from 'lucide-react'
  * Select2-style dropdown for a list already loaded on the page: a closed field showing the
  * choice, opening to a search box with keyboard navigation and a clear (×) button.
  *
- * options: [{ value, label, hint?, group?, indent? }]  value '' means "nothing selected".
+ * options: [{ value, label, hint?, detail?, group?, indent? }]  value '' means "nothing selected".
+ * onSearch(query): optional, returns the options to show for a query (already ordered).
  */
-export function SearchSelect({ value, onChange, options, placeholder = 'All', searchPlaceholder = 'Type to search…', className }) {
+export function SearchSelect({ value, onChange, options, placeholder = 'All', searchPlaceholder = 'Type to search…', className, onSearch, required = false }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [highlight, setHighlight] = useState(0)
@@ -21,10 +22,12 @@ export function SearchSelect({ value, onChange, options, placeholder = 'All', se
   const results = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
     if (!words.length) return options
+    if (onSearch) return onSearch(query)
     return options.filter((o) => {
       const text = `${o.label} ${o.hint || ''} ${o.group || ''}`.toLowerCase()
       return words.every((w) => text.includes(w))
     })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onSearch follows options
   }, [options, query])
 
   useEffect(() => {
@@ -70,6 +73,18 @@ export function SearchSelect({ value, onChange, options, placeholder = 'All', se
 
   return (
     <div ref={wrapperRef} className={clsx('relative', className)}>
+      {required && (
+        // Lets the browser's own "fill in this field" check cover this picker.
+        <input
+          tabIndex={-1}
+          aria-hidden="true"
+          required
+          value={value ?? ''}
+          onChange={() => {}}
+          onFocus={() => setOpen(true)}
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-px w-full opacity-0"
+        />
+      )}
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -145,7 +160,10 @@ export function SearchSelect({ value, onChange, options, placeholder = 'All', se
                       String(o.value) === String(value) && 'font-bold text-[var(--accent)]'
                     )}
                   >
-                    <span className="truncate">{o.label}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate">{o.label}</span>
+                      {o.detail && <span className="block truncate text-xs font-normal text-[var(--muted)]">{o.detail}</span>}
+                    </span>
                     {o.hint && <span className="shrink-0 text-xs text-[var(--muted)]">{o.hint}</span>}
                   </button>
                 </li>

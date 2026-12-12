@@ -4,6 +4,7 @@ import { Car, MapPin, Package, ScanLine, Search, Tag } from 'lucide-react'
 import { api, apiErrorMessage } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { codeFromQr } from '../lib/qr'
+import { exactCodeMatches } from '../lib/productSearch'
 import { QrScanBar } from './QrScanner'
 import { Button, Modal } from './ui'
 
@@ -14,10 +15,9 @@ async function lookup(raw) {
   const code = String(codeFromQr(raw)).trim()
   const { data } = await api.get('/products', { params: { search: code, per_page: 20 } })
   const list = data.data ?? []
-  const needle = code.toLowerCase()
-  const exact =
-    list.find((p) => p.item_code?.toLowerCase() === needle) ||
-    list.find((p) => String(p.item_no).toLowerCase() === needle || p.part_no?.toLowerCase() === needle)
+  // Several parts can share a part number: list them instead of guessing.
+  const same = exactCodeMatches(list, code)
+  const exact = same.length === 1 ? same[0] : null
   return { code, exact, matches: exact ? [] : list }
 }
 
@@ -54,7 +54,7 @@ export function PartsFinder({ onClose }) {
       } else if (matches.length) {
         setProduct(null)
         setMatches(matches)
-        setMessage({ ok: true, text: `No exact code "${code}". ${matches.length} similar part${matches.length === 1 ? '' : 's'}:` })
+        setMessage({ ok: true, text: `${matches.length} part${matches.length === 1 ? '' : 's'} found for "${code}", best match first:` })
       } else {
         setProduct(null)
         setMatches([])
