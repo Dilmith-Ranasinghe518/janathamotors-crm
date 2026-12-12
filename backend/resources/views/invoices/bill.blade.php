@@ -93,7 +93,7 @@
                     $contactLines = [
                         [['pin', $company['address']]],
                         [['phone', $company['phone']], ['chat', $company['whatsapp']], ['mail', $company['email']]],
-                        [['web', $company['website']], [null, $company['branches'] ? 'Branches: '.$company['branches'] : null]],
+                        [['web', $company['website']]],
                     ];
                 @endphp
                 @foreach($contactLines as $items)
