@@ -40,6 +40,7 @@ class ActivityRecorder
         'product_id' => [\App\Models\Product::class, null],
         'user_id' => [\App\Models\User::class, 'name'],
         'created_by' => [\App\Models\User::class, 'name'],
+        'stock_in_item_id' => [\App\Models\StockInItem::class, 'code'],
     ];
 
     private array $records = [];

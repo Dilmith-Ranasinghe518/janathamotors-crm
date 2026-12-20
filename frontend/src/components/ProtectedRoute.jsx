@@ -1,8 +1,9 @@
-import { Navigate, Outlet } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 export function ProtectedRoute({ permission, role }) {
   const { user, loading, can, hasRole } = useAuth()
+  const location = useLocation()
 
   if (loading) {
     return (
@@ -12,7 +13,8 @@ export function ProtectedRoute({ permission, role }) {
     )
   }
 
-  if (!user) return <Navigate to="/login" replace />
+  // Remember where they were going (e.g. a scanned Stock In label) so sign-in can take them there.
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
 
   if ((permission && !can(permission)) || (role && !hasRole(role))) {
     return (

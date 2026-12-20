@@ -27,6 +27,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   AlertTriangle,
+  PackagePlus,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
@@ -44,6 +45,8 @@ const NAV = [
   { to: '/petty-cash', label: 'Petty Cash', permission: 'view_petty_cash', icon: Wallet },
   { to: '/invoices', label: 'Invoices', permission: 'create_invoice', icon: Receipt },
   { to: '/whatsapp-orders', label: 'WhatsApp Orders', permission: 'manage_orders', icon: MessageCircle },
+  // Hidden from everyone but Admins while it is switched off in Settings.
+  { to: '/stock-in', label: 'Stock In', permission: 'stock_in|manage_stock_in', feature: 'stock_in', icon: PackagePlus },
   { to: '/products', label: 'Inventory', permission: 'manage_products', icon: Package },
   { to: '/brands', label: 'Brands & Vehicles', permission: 'manage_products', icon: Car },
   { to: '/customers', label: 'Customers', permission: 'manage_customers', icon: Users },
@@ -123,6 +126,7 @@ export function AppShell() {
     (item) =>
       (!item.permission || can(item.permission)) &&
       (!item.hideIf || !can(item.hideIf)) &&
+      (!item.feature || user?.features?.[item.feature] !== false || (hasRole ? hasRole('Admin') : false)) &&
       (!item.role || (hasRole ? hasRole(item.role) : user?.roles?.includes(item.role)))
   )
 

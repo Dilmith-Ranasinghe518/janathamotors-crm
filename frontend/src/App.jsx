@@ -21,6 +21,7 @@ import { UsersPage } from './pages/UsersPage'
 import { RolesPage } from './pages/RolesPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { StoresPage } from './pages/StoresPage'
+import { StockInPage } from './pages/StockInPage'
 import { StockTransfersPage } from './pages/StockTransfersPage'
 import { ShipmentsPage } from './pages/ShipmentsPage'
 import { WhatsappOrdersPage } from './pages/WhatsappOrdersPage'
@@ -109,6 +110,10 @@ export default function App() {
 
                   <Route element={<ProtectedRoute permission="manage_stores" />}>
                     <Route path="/stores" element={<StoresPage />} />
+                  </Route>
+
+                  <Route element={<ProtectedRoute permission="stock_in|manage_stock_in" />}>
+                    <Route path="/stock-in" element={<StockInPage />} />
                   </Route>
 
                   <Route element={<ProtectedRoute permission="manage_stock|create_stock_transfer" />}>

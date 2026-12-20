@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext'
 import { api, apiErrorMessage } from '../lib/api'
 import { Button, Card, Input, Modal, PageHeader } from '../components/ui'
 import { AccountingSyncCard } from '../components/AccountingSyncCard'
+import { StockInSettingsCard } from '../components/StockInSettingsCard'
 
 function UpdatePasswordForm() {
   const [currentPassword, setCurrentPassword] = useState('')
@@ -488,7 +489,7 @@ function MaintenanceModeCard() {
 }
 
 export function SettingsPage() {
-  const { can } = useAuth()
+  const { can, hasRole } = useAuth()
 
   return (
     <div>
@@ -498,6 +499,7 @@ export function SettingsPage() {
         <UpdatePasswordForm />
         {can('manage_settings') && <CompanySettingsForm />}
         {can('manage_settings') && <AccountingSyncCard />}
+        {hasRole('Admin') && <StockInSettingsCard />}
         {can('manage_settings') && <MaintenanceModeCard />}
       </div>
     </div>

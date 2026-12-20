@@ -108,5 +108,21 @@ Route::middleware(['auth:sanctum', 'active', 'maintenance', 'throttle:api'])->gr
     Route::get('/accounting/status', [\App\Http\Controllers\Api\AccountingSyncController::class, 'status'])->middleware('permission:manage_settings');
     Route::post('/accounting/sync', [\App\Http\Controllers\Api\AccountingSyncController::class, 'syncAll'])->middleware('permission:manage_settings');
     Route::post('/accounting/retry', [\App\Http\Controllers\Api\AccountingSyncController::class, 'retry'])->middleware('permission:manage_settings');
+    // Stock In: a separate stock list with QR labels, for staff to record stock arriving from their phones.
+    Route::post('/settings/stock-in', [\App\Http\Controllers\Api\StockInController::class, 'toggle'])->middleware('role:Admin');
+    Route::prefix('stock-in')->middleware('stock_in')->controller(\App\Http\Controllers\Api\StockInController::class)->group(function () {
+        Route::middleware('permission:stock_in|manage_stock_in')->group(function () {
+            Route::get('/items', 'index');
+            Route::get('/items/lookup', 'lookup');
+            Route::get('/items/{stockInItem}', 'show');
+            Route::post('/items/{stockInItem}/entries', 'record');
+            Route::get('/entries', 'entries');
+        });
+        Route::middleware('permission:manage_stock_in')->group(function () {
+            Route::post('/items', 'store');
+            Route::put('/items/{stockInItem}', 'update');
+            Route::delete('/items/{stockInItem}', 'destroy');
+        });
+    });
     Route::post('/settings/maintenance', [SettingController::class, 'toggleMaintenance'])->middleware('permission:manage_settings');
 });

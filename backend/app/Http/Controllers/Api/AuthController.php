@@ -102,6 +102,7 @@ class AuthController extends Controller
             'is_active' => $user->is_active,
             'roles' => $user->getRoleNames(),
             'permissions' => $permissions,
+            'features' => ['stock_in' => \App\Models\StockInItem::enabled()],
         ];
     }
 }

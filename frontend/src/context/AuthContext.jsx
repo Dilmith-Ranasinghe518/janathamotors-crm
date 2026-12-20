@@ -57,6 +57,14 @@ export function AuthProvider({ children }) {
     setUser(null)
   }
 
+  // After a change that affects what this user can see (e.g. a feature switched on or off).
+  async function refreshUser() {
+    const { data } = await api.get('/me')
+    setUser(data)
+    localStorage.setItem('jms_user', JSON.stringify(data))
+    return data
+  }
+
   // 'a|b' means any of these permissions.
   function can(permission) {
     return String(permission)
@@ -70,7 +78,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, can, hasRole }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, can, hasRole, refreshUser }}>
       {children}
     </AuthContext.Provider>
   )

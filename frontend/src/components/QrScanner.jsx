@@ -7,7 +7,7 @@ import { Button } from './ui'
  * Scan input for QR codes: works with USB/Bluetooth scanners (they type the code + Enter)
  * and with the device camera. Calls onScan(code) for every scan.
  */
-export function QrScanBar({ onScan, message, startWithCamera = false }) {
+export function QrScanBar({ onScan, message, startWithCamera = false, placeholder = 'Scan QR with scanner, or type Item No and press Enter…' }) {
   const [code, setCode] = useState('')
   const [cameraOn, setCameraOn] = useState(startWithCamera)
 
@@ -27,7 +27,7 @@ export function QrScanBar({ onScan, message, startWithCamera = false }) {
             value={code}
             onChange={(e) => setCode(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && submitCode(e)}
-            placeholder="Scan QR with scanner, or type Item No and press Enter…"
+            placeholder={placeholder}
             className="w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] py-2 pl-9 pr-3 text-sm text-[var(--ink)] outline-none focus:border-[var(--accent)]"
           />
         </div>

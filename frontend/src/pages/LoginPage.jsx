@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
@@ -11,6 +11,7 @@ import logo from '../assets/logo.webp'
 export function LoginPage() {
   const { login } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [searchParams] = useSearchParams()
   const isKickedByMaintenance = searchParams.get('maintenance') === '1'
 
@@ -33,7 +34,9 @@ export function LoginPage() {
     setSubmitting(true)
     try {
       await login(email, password)
-      navigate('/', { replace: true })
+      // Only a path inside this app, never another site.
+      const from = location.state?.from
+      navigate(typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : '/', { replace: true })
     } catch (err) {
       setError(apiErrorMessage(err, 'Could not sign in. Check your credentials.'))
     } finally {
