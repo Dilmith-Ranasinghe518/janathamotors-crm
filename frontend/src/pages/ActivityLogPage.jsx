@@ -160,7 +160,7 @@ export function ActivityLogPage() {
         ) : logs.length === 0 ? (
           <EmptyState message={hasFilters ? 'No activity matches your filters.' : 'No activity recorded yet.'} />
         ) : (
-          <table className="w-full text-sm">
+          <table className="stack w-full text-sm">
             <thead>
               <tr className="border-b border-[var(--line)] bg-[var(--paper)]/50 text-left text-xs uppercase tracking-wide text-[var(--muted)]">
                 <th className="whitespace-nowrap px-4 py-3">Time (Sri Lanka)</th>
@@ -177,23 +177,23 @@ export function ActivityLogPage() {
                 return (
                   <Fragment key={log.id}>
                     <tr className="border-b border-[var(--line)] last:border-0 hover:bg-[var(--paper)]/40">
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-[var(--ink)]">{log.created_at_lk}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-xs">
+                      <td data-label="Time" className="whitespace-nowrap px-4 py-3 font-mono text-xs text-[var(--ink)]">{log.created_at_lk}</td>
+                      <td data-label="User" className="whitespace-nowrap px-4 py-3 text-xs">
                         <div className="font-semibold text-[var(--ink)]">{log.user?.name ?? '—'}</div>
                         {log.user?.email && <div className="text-[var(--muted)]">{log.user.email}</div>}
                       </td>
-                      <td className="px-4 py-3 text-xs">
+                      <td className="stack-title px-4 py-3 text-xs">
                         <div className="font-semibold text-[var(--ink)]">{log.description || log.action}</div>
                         <span className={clsx('mt-1 inline-block rounded px-1.5 py-0.5 font-mono text-[10px] font-bold', toneClass[tone(log.action)])}>
                           {log.action}
                         </span>
                         {summary && <div className="mt-1 text-[11px] text-[var(--muted)]">{summary}</div>}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-[var(--ink)]">{log.ip_address || '—'}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-xs text-[var(--muted)]" title={log.user_agent || ''}>
+                      <td data-label="IP address" className="whitespace-nowrap px-4 py-3 font-mono text-xs text-[var(--ink)]">{log.ip_address || '—'}</td>
+                      <td data-label="Device" className="whitespace-nowrap px-4 py-3 text-xs text-[var(--muted)]" title={log.user_agent || ''}>
                         {browserName(log.user_agent || '')}
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="stack-actions px-4 py-3 text-right">
                         {!expandAll && (
                           <button
                             type="button"
@@ -207,7 +207,7 @@ export function ActivityLogPage() {
                     </tr>
                     {(expandAll || open === log.id) && (
                       <tr className="border-b border-[var(--line)] bg-[var(--paper)]/60">
-                        <td colSpan={6} className="px-4 py-3">
+                        <td colSpan={6} className="stack-block px-4 py-3">
                           <LogDetails log={log} />
                         </td>
                       </tr>

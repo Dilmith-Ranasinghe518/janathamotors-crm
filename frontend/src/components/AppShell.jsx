@@ -22,12 +22,12 @@ import {
   Sun,
   Moon,
   LogOut,
-  Menu,
   X,
   PanelLeftClose,
   PanelLeftOpen,
   AlertTriangle,
   PackagePlus,
+  LayoutGrid,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
@@ -37,6 +37,7 @@ import { SoftwareCredit } from './SoftwareCredit'
 import { InstallAppButton } from './InstallApp'
 import { RefreshButton } from './RefreshButton'
 import { NetworkBanners, NetworkStatusPill } from './NetworkStatus'
+import { useScrollLock, useSwipeToClose } from './ui'
 
 const NAV = [
   { to: '/', label: 'Dashboard', permission: 'view_dashboard', icon: LayoutDashboard, end: true },
@@ -60,6 +61,74 @@ const NAV = [
   { to: '/activity-log', label: 'Activity Log', role: 'Admin', icon: History },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
+
+/** Phone tab bar: the first four of these the user can open, then "More". Short labels fit five tabs. */
+const TAB_ORDER = ['/', '/staff-dashboard', '/invoices', '/stock-in', '/products', '/petty-cash', '/whatsapp-orders', '/customers', '/stock-transfers', '/reports']
+const TAB_LABELS = { '/': 'Home', '/staff-dashboard': 'Home', '/products': 'Inventory', '/whatsapp-orders': 'Orders', '/stock-transfers': 'Transfers' }
+
+/** Everything in the menu, as a grid in a bottom sheet (phones). */
+function MoreSheet({ items, user, onLogout, onClose }) {
+  useScrollLock()
+  const swipe = useSwipeToClose(onClose)
+  return (
+    <div className="fixed inset-0 z-50 flex items-end bg-black/50 backdrop-blur-xs md:hidden" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Menu"
+        style={swipe.style}
+        className="sheet-in max-h-[88dvh] w-full overflow-y-auto rounded-t-3xl border-t border-[var(--line)] bg-[var(--surface)] px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl transition-transform"
+      >
+        <div {...swipe.handlers} className="sticky top-0 z-10 -mx-4 bg-[var(--surface)] px-4 pb-3 pt-2">
+          <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-[var(--line)]" aria-hidden="true" />
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--line)] bg-white p-1">
+                <img src={logo} alt="" className="h-full w-full rounded-full object-contain" />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold">{user?.name}</p>
+                <p className="truncate text-xs text-[var(--muted)]">{user?.roles?.[0]}</p>
+              </div>
+            </div>
+            <button onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--paper)]" aria-label="Close menu">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+        <nav className="grid grid-cols-3 gap-2 pt-1">
+          {items.map((item) => {
+            const Icon = item.icon
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                onClick={onClose}
+                className={({ isActive }) =>
+                  clsx(
+                    'flex min-h-[86px] flex-col items-center justify-center gap-2 rounded-2xl border px-2 py-3 text-center text-xs font-semibold leading-tight transition active:scale-[.97]',
+                    isActive ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper)]'
+                  )
+                }
+              >
+                <Icon className="h-5 w-5" />
+                <span>{item.label}</span>
+              </NavLink>
+            )
+          })}
+        </nav>
+        <button
+          onClick={onLogout}
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--line)] py-3 text-sm font-bold text-[var(--critical)] hover:bg-[var(--critical-soft)]"
+        >
+          <LogOut className="h-4 w-4" /> Log out
+        </button>
+        <SoftwareCredit className="mt-4 w-full justify-center" />
+      </div>
+    </div>
+  )
+}
 
 function ThemeToggle() {
   const { theme, toggleTheme } = useTheme()
@@ -129,6 +198,9 @@ export function AppShell() {
       (!item.feature || user?.features?.[item.feature] !== false || (hasRole ? hasRole('Admin') : false)) &&
       (!item.role || (hasRole ? hasRole(item.role) : user?.roles?.includes(item.role)))
   )
+
+  const tabs = TAB_ORDER.map((to) => visibleNavItems.find((item) => item.to === to)).filter(Boolean).slice(0, 4)
+  const moreActive = !tabs.some((t) => (t.end ? location.pathname === t.to : location.pathname.startsWith(t.to)))
 
   return (
     <div className="flex min-h-screen bg-[var(--paper)] text-[var(--ink)]">
@@ -239,78 +311,17 @@ export function AppShell() {
         </div>
       </aside>
 
-      {/* Mobile Slide-Over Drawer Backdrop */}
       {mobileOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs md:hidden"
-          onClick={() => setMobileOpen(false)}
+        <MoreSheet
+          items={visibleNavItems}
+          user={user}
+          onClose={() => setMobileOpen(false)}
+          onLogout={() => {
+            setMobileOpen(false)
+            setShowLogoutConfirm(true)
+          }}
         />
       )}
-
-      {/* Mobile Slide-Over Drawer */}
-      <aside
-        className={clsx(
-          'fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-[var(--line)] bg-[var(--surface)] p-5 transition-transform duration-300 md:hidden shadow-2xl',
-          mobileOpen ? 'translate-x-0' : '-translate-x-full'
-        )}
-      >
-        <div className="mb-6 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-1 border border-[var(--line)]">
-              <img src={logo} alt="Janatha Motors" className="h-full w-full object-contain rounded-full" />
-            </div>
-            <div>
-              <p className="text-base font-extrabold leading-tight">Janatha Motors</p>
-              <p className="text-xs text-[var(--muted)]">Invoice & Inventory</p>
-            </div>
-          </div>
-          <button
-            onClick={() => setMobileOpen(false)}
-            className="rounded-lg p-1.5 text-[var(--muted)] hover:bg-[var(--paper)] hover:text-[var(--ink)]"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <nav className="flex flex-col gap-1 overflow-y-auto flex-1 pr-1">
-          {visibleNavItems.map((item) => {
-            const Icon = item.icon
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  clsx(
-                    'flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold transition',
-                    isActive
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-bold'
-                      : 'text-[var(--muted)] hover:bg-[var(--paper)] hover:text-[var(--ink)]'
-                  )
-                }
-              >
-                <Icon className="h-4.5 w-4.5 shrink-0" />
-                <span>{item.label}</span>
-              </NavLink>
-            )
-          })}
-        </nav>
-
-        <div className="pt-4 border-t border-[var(--line)] flex items-center justify-between">
-          <div>
-            <p className="text-xs font-bold leading-tight">{user?.name}</p>
-            <p className="text-[11px] text-[var(--muted)]">{user?.roles?.[0]}</p>
-          </div>
-          <button
-            onClick={() => setShowLogoutConfirm(true)}
-            className="flex items-center gap-1 rounded-lg border border-[var(--line)] px-2.5 py-1.5 text-xs font-bold text-[var(--critical)] hover:bg-[var(--critical-soft)] transition"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            <span>Logout</span>
-          </button>
-        </div>
-        <SoftwareCredit className="mt-3" />
-      </aside>
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
@@ -332,26 +343,19 @@ export function AppShell() {
           </div>
         )}
 
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-[var(--line)] bg-[var(--surface)]/90 backdrop-blur-md px-4 sm:px-6 py-3.5">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--surface)]/90 backdrop-blur-md px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:px-6 sm:py-3.5">
+          <div className="flex min-w-0 items-center gap-3">
             {/* Mobile Open Drawer Button */}
-            <button
-              onClick={() => setMobileOpen(true)}
-              className="rounded-lg border border-[var(--line)] p-2 text-[var(--ink)] hover:bg-[var(--paper)] md:hidden"
-              aria-label="Open menu"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
 
             {/* Mobile Brand Title */}
-            <div className="flex items-center gap-2 md:hidden">
-              <img src={logo} alt="Janatha Motors" className="h-7 w-7 rounded-full object-contain" />
-              <span className="text-sm font-extrabold tracking-tight">Janatha Motors</span>
+            <div className="flex min-w-0 items-center gap-2 md:hidden">
+              <img src={logo} alt="Janatha Motors" className="h-8 w-8 shrink-0 rounded-full border border-[var(--line)] bg-white object-contain p-0.5" />
+              <span className="truncate text-[15px] font-extrabold tracking-tight">Janatha Motors</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-3">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <InstallAppButton />
               <NetworkStatusPill />
               <RefreshButton />
@@ -360,7 +364,7 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <main className="flex-1 overflow-y-auto p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:p-6 md:pb-6">
           <NetworkBanners />
           {localStorage.getItem('jms_weak_password') === '1' && location.pathname !== '/settings' && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--critical)] bg-[var(--critical-soft)] px-4 py-3 text-sm font-semibold text-[var(--critical)]">
@@ -374,14 +378,58 @@ export function AppShell() {
         </main>
       </div>
 
+      {/* Phone tab bar (the installed app's main navigation) */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--line)] bg-[var(--surface)]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+        aria-label="Main"
+      >
+        <div className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>
+          {tabs.map((item) => {
+            const Icon = item.icon
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) =>
+                  clsx(
+                    'flex flex-col items-center gap-1 pb-2 pt-2.5 text-[11px] font-semibold transition active:scale-95',
+                    isActive ? 'text-[var(--accent)]' : 'text-[var(--muted)]'
+                  )
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span className={clsx('flex h-7 w-12 items-center justify-center rounded-full transition', isActive && 'bg-[var(--accent-soft)]')}>
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <span className="max-w-full truncate px-1">{TAB_LABELS[item.to] ?? item.label}</span>
+                  </>
+                )}
+              </NavLink>
+            )
+          })}
+          <button
+            onClick={() => setMobileOpen(true)}
+            className={clsx('flex flex-col items-center gap-1 pb-2 pt-2.5 text-[11px] font-semibold transition active:scale-95', moreActive ? 'text-[var(--accent)]' : 'text-[var(--muted)]')}
+            aria-label="More pages"
+          >
+            <span className={clsx('flex h-7 w-12 items-center justify-center rounded-full', moreActive && 'bg-[var(--accent-soft)]')}>
+              <LayoutGrid className="h-5 w-5" />
+            </span>
+            <span>More</span>
+          </button>
+        </div>
+      </nav>
+
       {/* Logout Confirmation Dialog */}
       {showLogoutConfirm && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs sm:items-center sm:p-4"
           onClick={() => !loggingOut && setShowLogoutConfirm(false)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-2xl transition-all"
+            className="sheet-in w-full rounded-t-3xl border border-[var(--line)] bg-[var(--surface)] p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl sm:max-w-sm sm:rounded-2xl sm:pb-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-3.5 mb-4">

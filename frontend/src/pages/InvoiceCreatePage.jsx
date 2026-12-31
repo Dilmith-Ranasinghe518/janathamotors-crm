@@ -664,7 +664,7 @@ export function InvoiceCreatePage() {
                       )}
                     </div>
 
-                    <div className="grid grid-cols-3 md:grid-cols-12 gap-3 items-end">
+                    <div className="grid grid-cols-[4.25rem_minmax(0,1.5fr)_minmax(0,1fr)] gap-2 sm:gap-3 md:grid-cols-12 items-end">
                       <div className="col-span-3 md:col-span-5">
                         <ProductSearchInput
                           products={products}

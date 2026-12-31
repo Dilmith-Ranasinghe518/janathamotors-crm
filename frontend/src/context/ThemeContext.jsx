@@ -14,6 +14,11 @@ export function ThemeProvider({ children }) {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
     localStorage.setItem('jms_theme', theme)
+    // The phone's status bar (and the installed app's title bar) follows the app's theme, not the phone's.
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+      meta.setAttribute('content', theme === 'dark' ? '#221f1c' : '#ffffff')
+      meta.removeAttribute('media')
+    })
   }, [theme])
 
   const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))

@@ -106,3 +106,34 @@ html {
     overscroll-behavior-x: contain;
   }
 }
+
+/* Bottom sheets slide up on phones; dialogs fade in on larger screens. */
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+.sheet-in { animation: sheet-up .28s cubic-bezier(.2, .9, .3, 1); }
+@media (min-width: 640px) { .sheet-in { animation: dialog-in .18s ease-out; } }
+@media (prefers-reduced-motion: reduce) { .sheet-in { animation: none; } }
+
+/* Installed app (standalone): no rubber-band scroll on the page edges, no grey tap flash. */
+html { -webkit-tap-highlight-color: transparent; }
+@media (display-mode: standalone) { html, body { overscroll-behavior-y: none; } }
+
+/*
+ * Phones: a table with class "stack" becomes one card per row. Each cell shows its data-label on
+ * the left; "stack-title" is the card heading, "stack-actions" the buttons row, "stack-hide" is hidden.
+ */
+@media (max-width: 639px) {
+  table.stack thead { display: none; }
+  table.stack, table.stack tbody, table.stack tr { display: block; width: 100%; }
+  table.stack tr { display: flex; flex-direction: column; padding: 0.8rem 1rem; }
+  table.stack td { min-width: 0 !important; max-width: none !important; display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 0.2rem 0 !important; text-align: right; border: 0; }
+  table.stack td[data-label]::before { content: attr(data-label); flex-shrink: 0; color: var(--muted); font-size: 0.75rem; font-weight: 500; text-align: left; }
+  table.stack td.stack-title { order: -1; display: block; padding-bottom: 0.35rem !important; text-align: left; font-size: 0.95rem; font-weight: 600; }
+  table.stack td.stack-actions { justify-content: flex-end; flex-wrap: wrap; padding-top: 0.6rem !important; }
+  table.stack td.stack-hide, table.stack td.hidden { display: none; }
+  table.stack td.stack-block { display: block; text-align: left; }
+  table.stack td.stack-block::before { display: block; margin-bottom: 0.15rem; }
+  /* Text-link actions become proper tap targets */
+  table.stack td.stack-actions a, table.stack td.stack-actions > button { margin: 0 !important; border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.45rem 0.8rem; }
+  table.stack td.stack-actions { gap: 0.5rem; }
+}

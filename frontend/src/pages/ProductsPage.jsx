@@ -555,7 +555,7 @@ export function ProductsPage() {
         ) : products.length === 0 ? (
           <EmptyState message="No products found." />
         ) : (
-          <table className="w-full text-sm">
+          <table className="stack w-full text-sm">
             <thead>
               <tr className="border-b border-[var(--line)] text-left text-xs uppercase tracking-wide text-[var(--muted)] bg-[var(--paper)]/50">
                 <SortHeader label="Item Code" column="item_code" sort={byRelevance ? {} : sort} onSort={toggleSort} />
@@ -574,15 +574,15 @@ export function ProductsPage() {
             <tbody>
               {products.map((p) => (
                 <tr key={p.id} className="border-b border-[var(--line)] last:border-0 hover:bg-[var(--paper)]/40 transition">
-                  <td className="px-4 py-3.5 font-mono text-xs font-semibold whitespace-nowrap text-[var(--ink)]">{p.item_code || '—'}</td>
-                  <td className="px-4 py-3.5 font-mono text-xs text-[var(--ink)] min-w-[140px] max-w-[190px] break-words">
+                  <td data-label="Item code" className="px-4 py-3.5 font-mono text-xs font-semibold whitespace-nowrap text-[var(--ink)]">{p.item_code || '—'}</td>
+                  <td data-label="Part no" className="px-4 py-3.5 font-mono text-xs text-[var(--ink)] min-w-[140px] max-w-[190px] break-words">
                     {/* long multi-part numbers wrap at the slashes instead of squeezing the name column */}
                     {p.part_no ? p.part_no.split('/').join('/\u200b') : <span className="text-[var(--muted)]">—</span>}
                   </td>
                   <td className="hidden px-4 py-3.5 sm:table-cell">
                     <ProductQrThumb product={p} onClick={() => setQrProduct(p)} />
                   </td>
-                  <td className="px-4 py-3.5 min-w-[220px] sm:min-w-[280px]">
+                  <td className="stack-title px-4 py-3.5 min-w-[220px] sm:min-w-[280px]">
                     <div className="text-[13px] font-semibold text-[var(--ink)] leading-snug">
                       {p.name}
                       {p.stock_on_hand <= p.reorder_level && (
@@ -605,7 +605,7 @@ export function ProductsPage() {
                       )}
                     </div>
                   </td>
-                  <td className="px-4 py-3.5 text-xs whitespace-nowrap">
+                  <td data-label="Location" className="px-4 py-3.5 text-xs whitespace-nowrap">
                     {p.store ? (
                       <span
                         className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-soft)] border border-[var(--line)] px-2.5 py-1 font-mono text-xs font-bold text-[var(--accent)] whitespace-nowrap shadow-2xs"
@@ -621,7 +621,7 @@ export function ProductsPage() {
                       <div className="mt-1 text-[11px] font-medium text-[var(--muted)]">{p.shelf_location}</div>
                     )}
                   </td>
-                  <td className="px-4 py-3.5 text-xs">
+                  <td data-label="Vehicle" className="px-4 py-3.5 text-xs">
                     {(p.vehicle_brand || p.vehicle_model) ? (
                       <span className="inline-flex items-center gap-1 rounded bg-[var(--accent-soft)] px-2 py-0.5 font-semibold text-[var(--accent)] whitespace-nowrap">
                         {p.vehicle_brand?.name ?? ''} {p.vehicle_model ? `/ ${p.vehicle_model.name}` : ''}
@@ -633,11 +633,11 @@ export function ProductsPage() {
                       <div className="mt-0.5 text-[11px] text-[var(--muted)] font-mono line-clamp-1">{p.compatible_models}</div>
                     )}
                   </td>
-                  <td className="px-4 py-3.5 text-right tabular-nums font-bold text-sm">{p.stock_on_hand}</td>
-                  <td className="px-4 py-3.5 text-right tabular-nums text-xs">{Number(p.cost_price).toFixed(2)}</td>
-                  <td className="px-4 py-3.5 text-right tabular-nums font-semibold text-xs text-[var(--ink)]">{Number(p.selling_price).toFixed(2)}</td>
-                  <td className="px-4 py-3.5 text-xs whitespace-nowrap text-[var(--muted)]">{formatDate(p.created_at)}</td>
-                  <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                  <td data-label="Stock" className="px-4 py-3.5 text-right tabular-nums font-bold text-sm">{p.stock_on_hand}</td>
+                  <td data-label="Cost" className="px-4 py-3.5 text-right tabular-nums text-xs">{Number(p.cost_price).toFixed(2)}</td>
+                  <td data-label="Price" className="px-4 py-3.5 text-right tabular-nums font-semibold text-xs text-[var(--ink)]">{Number(p.selling_price).toFixed(2)}</td>
+                  <td className="stack-hide px-4 py-3.5 text-xs whitespace-nowrap text-[var(--muted)]">{formatDate(p.created_at)}</td>
+                  <td className="stack-actions px-4 py-3.5 text-right whitespace-nowrap">
                     <div className="flex items-center justify-end gap-3 text-xs font-semibold">
                       {can('manage_stock') && (
                         <button

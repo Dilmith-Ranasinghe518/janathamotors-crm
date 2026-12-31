@@ -58,7 +58,7 @@ export function UsersPage() {
         {users.length === 0 ? (
           <EmptyState message="No users found." />
         ) : (
-          <table className="w-full text-sm">
+          <table className="stack w-full text-sm">
             <thead>
               <tr className="border-b border-[var(--line)] text-left text-xs uppercase tracking-wide text-[var(--muted)]">
                 <th className="px-4 py-3">Name</th>
@@ -71,15 +71,15 @@ export function UsersPage() {
             <tbody>
               {users.map((u) => (
                 <tr key={u.id} className="border-b border-[var(--line)] last:border-0">
-                  <td className="px-4 py-3">{u.name}</td>
-                  <td className="px-4 py-3">{u.email}</td>
-                  <td className="px-4 py-3">{u.roles?.[0]?.name ?? '—'}</td>
-                  <td className="px-4 py-3">
+                  <td className="stack-title px-4 py-3">{u.name}</td>
+                  <td data-label="Email" className="px-4 py-3 break-all">{u.email}</td>
+                  <td data-label="Role" className="px-4 py-3">{u.roles?.[0]?.name ?? '—'}</td>
+                  <td data-label="Status" className="px-4 py-3">
                     <span className={u.is_active ? 'text-[var(--success)]' : 'text-[var(--muted)]'}>
                       {u.is_active ? 'Active' : 'Inactive'}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="stack-actions px-4 py-3 text-right">
                     <button onClick={() => openEdit(u)} className="mr-3 text-xs font-semibold text-[var(--accent-2)] hover:underline">Edit</button>
                     {u.id !== me?.id && (
                       <button

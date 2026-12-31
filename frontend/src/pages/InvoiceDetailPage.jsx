@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil } from 'lucide-react'
+import { Ban, FileDown, Hash, MessageCircle, MoreHorizontal, Pencil, Trash2, Truck } from 'lucide-react'
 import { api, apiErrorMessage } from '../lib/api'
 import { Button, Card, EmptyState, Input, Modal, PageHeader, Select, StatusBadge } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
-import { WhatsAppSendButton } from '../components/WhatsAppSend'
+import { WhatsAppSendButton, WhatsAppSendModal } from '../components/WhatsAppSend'
+import { ActionSheet } from '../components/ActionSheet'
 
 export function InvoiceDetailPage() {
   const { id } = useParams()
@@ -18,6 +19,8 @@ export function InvoiceDetailPage() {
   const [method, setMethod] = useState('cash')
   const [error, setError] = useState('')
   const [downloading, setDownloading] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const [whatsappOpen, setWhatsappOpen] = useState(false)
 
   const { data: invoice, isLoading } = useQuery({
     queryKey: ['invoices', id],
@@ -85,6 +88,24 @@ export function InvoiceDetailPage() {
         description={`Created ${new Date(invoice.created_at).toLocaleString()}`}
         actions={
           <>
+            {/* Phones: the main three actions, the rest in a bottom sheet */}
+            <div className="grid w-full grid-cols-3 gap-2 sm:hidden">
+              {invoice.status !== 'cancelled' && can('create_invoice') ? (
+                <Button variant="secondary" className="py-2.5" onClick={() => setWhatsappOpen(true)}>
+                  <MessageCircle className="h-4 w-4" style={{ color: '#1fa855' }} /> WhatsApp
+                </Button>
+              ) : <span />}
+              <Button variant="secondary" className="py-2.5" onClick={() => downloadPdf('normal')} disabled={Boolean(downloading)}>
+                <FileDown className="h-4 w-4" /> {downloading === 'normal' ? '…' : 'PDF'}
+              </Button>
+              <Button variant="secondary" className="py-2.5" onClick={() => setMoreOpen(true)}>
+                <MoreHorizontal className="h-4 w-4" /> More
+              </Button>
+              {invoice.due_amount > 0 && invoice.status !== 'cancelled' && can('create_invoice') && (
+                <Button className="col-span-3 py-3 text-base" onClick={() => setPayOpen(true)}>Record payment</Button>
+              )}
+            </div>
+            <div className="hidden flex-wrap items-center gap-2 sm:flex">
             {invoice.status !== 'cancelled' && can('create_invoice') && (
               <Link
                 to={`/invoices/${invoice.id}/edit`}
@@ -138,9 +159,26 @@ export function InvoiceDetailPage() {
                 {deleteMutation.isPending ? 'Deleting…' : 'Delete invoice'}
               </Button>
             )}
+            </div>
           </>
         }
       />
+
+      {moreOpen && (
+        <ActionSheet
+          title={invoice.invoice_no}
+          onClose={() => setMoreOpen(false)}
+          actions={[
+            invoice.status !== 'cancelled' && can('create_invoice') && { label: 'Edit invoice', icon: Pencil, onClick: () => navigate(`/invoices/${invoice.id}/edit`) },
+            can('edit_invoice_number') && { label: 'Change number', icon: Hash, onClick: () => { setNewNumber(invoice.invoice_no); setNumberError(''); setNumberOpen(true) } },
+            (invoice.customer_name || invoice.customer?.name) && (invoice.customer_address || invoice.customer?.address || invoice.customer_phone || invoice.customer?.phone) && { label: 'Delivery note', icon: Truck, onClick: () => downloadPdf('delivery') },
+            (invoice.customer_tin || invoice.customer?.tin) && { label: 'VAT bill', icon: FileDown, onClick: () => downloadPdf('vat') },
+            invoice.status !== 'cancelled' && can('void_invoice') && { label: 'Void invoice', hint: 'Cancels it and restores stock', icon: Ban, danger: true, onClick: () => window.confirm('Void this invoice and restore stock?') && voidMutation.mutate() },
+            isAdmin && { label: 'Delete invoice', hint: 'Cannot be undone', icon: Trash2, danger: true, onClick: () => window.confirm(`Permanently delete ${invoice.invoice_no}? This cannot be undone.\n\nIts stock is put back, its payments are removed and any unpaid balance comes off the customer's account.`) && deleteMutation.mutate() },
+          ]}
+        />
+      )}
+      {whatsappOpen && <WhatsAppSendModal invoice={invoice} onClose={() => setWhatsappOpen(false)} />}
 
       {numberOpen && (
         <Modal title="Change invoice number" onClose={() => setNumberOpen(false)}>
@@ -226,7 +264,24 @@ export function InvoiceDetailPage() {
       </Card>
 
       <Card className="mb-6 overflow-x-auto">
-        <table className="w-full text-sm">
+        <ul className="divide-y divide-[var(--line)] sm:hidden">
+          {invoice.items.map((item) => (
+            <li key={item.id} className="px-4 py-3">
+              <p className="text-sm font-semibold text-[var(--ink)]">
+                {item.product.name}
+                {item.product.item_code && <span className="font-normal text-[var(--muted)]"> ({item.product.item_code})</span>}
+              </p>
+              <div className="mt-1 flex items-baseline justify-between gap-3 text-xs text-[var(--muted)]">
+                <span className="tabular-nums">
+                  {item.quantity} × {Number(item.unit_price).toFixed(2)}
+                  {Number(item.discount) > 0 && ` − ${Number(item.discount).toFixed(2)}`}
+                </span>
+                <span className="text-sm font-bold tabular-nums text-[var(--ink)]">{Number(item.line_total).toFixed(2)}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <table className="hidden w-full text-sm sm:table">
           <thead>
             <tr className="border-b border-[var(--line)] text-left text-xs uppercase tracking-wide text-[var(--muted)]">
               <th className="px-4 py-3">Item</th>

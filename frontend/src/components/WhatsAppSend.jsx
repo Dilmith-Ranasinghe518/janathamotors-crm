@@ -54,7 +54,7 @@ export function WhatsAppSendButton({ invoice, compact = false }) {
   )
 }
 
-function WhatsAppSendModal({ invoice, onClose }) {
+export function WhatsAppSendModal({ invoice, onClose }) {
   const hasTin = Boolean(invoice.customer_tin || invoice.customer?.tin)
   const [shareable] = useState(canSharePdf)
   const [type, setType] = useState('normal')

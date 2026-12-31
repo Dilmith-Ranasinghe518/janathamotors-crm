@@ -25,14 +25,14 @@ export function NetworkStatusPill() {
         onClick={() => setOpen(true)}
         title={offline ? 'Offline mode — click for details' : 'Online — click for details'}
         className={clsx(
-          'flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition',
+          'flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-bold transition sm:px-3',
           offline
             ? 'border-[var(--warning)] bg-[var(--warning-soft)] text-[var(--warning)]'
             : 'border-[var(--line)] bg-[var(--surface)] text-[var(--success)] hover:bg-[var(--paper)]'
         )}
       >
         {offline ? <WifiOff className="h-3.5 w-3.5" /> : <Wifi className="h-3.5 w-3.5" />}
-        <span>{offline ? 'Offline mode' : 'Online'}</span>
+        <span className={offline ? '' : 'hidden sm:inline'}>{offline ? 'Offline' : 'Online'}</span>
         {queue.length > 0 && (
           <span className="rounded-full bg-[var(--warning)] px-1.5 text-[10px] text-white">{queue.length} unsynced</span>
         )}

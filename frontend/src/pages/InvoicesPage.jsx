@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, Eye, FileDown, Pencil, Trash2, Truck, Plus, CreditCard, Search, X, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Ban, Eye, FileDown, Pencil, Trash2, Truck, Plus, CreditCard, Search, X, ChevronLeft, ChevronRight, MoreHorizontal, SlidersHorizontal, MessageCircle } from 'lucide-react'
 import { api, apiErrorMessage } from '../lib/api'
-import { Card, EmptyState, Input, PageHeader, Select, StatusBadge } from '../components/ui'
+import { Button, Card, EmptyState, Input, Modal, PageHeader, Select, StatusBadge } from '../components/ui'
+import { ActionSheet } from '../components/ActionSheet'
 import { useAuth } from '../context/AuthContext'
 import { PartsFinderButton } from '../components/PartsFinder'
 import { useNetwork } from '../context/NetworkContext'
-import { WhatsAppSendButton } from '../components/WhatsAppSend'
+import { WhatsAppSendButton, WhatsAppSendModal } from '../components/WhatsAppSend'
 
 /** A delivery note needs the customer's name plus an address or phone number. */
 function hasDeliveryDetails(inv) {
@@ -28,6 +29,9 @@ export function InvoicesPage() {
   const [filters, setFilters] = useState(emptyFilters)
   const [page, setPage] = useState(1)
   const [downloadingId, setDownloadingId] = useState(null)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [actionsFor, setActionsFor] = useState(null)
+  const [whatsappFor, setWhatsappFor] = useState(null)
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -43,6 +47,7 @@ export function InvoicesPage() {
   }
 
   const hasFilters = search || Object.values(filters).some(Boolean)
+  const activeFilters = Object.values(filters).filter(Boolean).length
   function clearFilters() {
     setSearch('')
     setDebouncedSearch('')
@@ -177,7 +182,7 @@ export function InvoicesPage() {
       )}
 
       <div className="mb-4 flex flex-wrap items-end gap-3">
-        <div className="relative w-full sm:w-80">
+        <div className="relative min-w-0 flex-1 sm:w-80 sm:flex-none">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
           <input
             value={search}
@@ -186,6 +191,16 @@ export function InvoicesPage() {
             className="w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] py-2 pl-9 pr-3 text-sm text-[var(--ink)] outline-none focus:border-[var(--accent)]"
           />
         </div>
+        <button
+          type="button"
+          onClick={() => setFiltersOpen(true)}
+          className="relative inline-flex h-[38px] items-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--ink)] sm:hidden"
+          aria-label="Filters"
+        >
+          <SlidersHorizontal className="h-4 w-4" /> Filters
+          {activeFilters > 0 && <span className="rounded-full bg-[var(--accent)] px-1.5 text-[11px] font-bold text-white">{activeFilters}</span>}
+        </button>
+        <div className="hidden flex-wrap items-end gap-3 sm:flex">
         <div className="w-36">
           <Select value={filters.status} onChange={(e) => setFilter('status', e.target.value)}>
             <option value="">All statuses</option>
@@ -219,6 +234,7 @@ export function InvoicesPage() {
             <Input type="date" aria-label="To date" title="To date" value={filters.to} min={filters.from || undefined} onChange={(e) => setFilter('to', e.target.value)} />
           </div>
         </div>
+        </div>
         {hasFilters && (
           <button
             type="button"
@@ -229,6 +245,49 @@ export function InvoicesPage() {
           </button>
         )}
       </div>
+      {filtersOpen && (
+        <Modal title="Filters" onClose={() => setFiltersOpen(false)}>
+          <div className="space-y-3 [&>div]:w-full [&>div]:flex-none">
+        <div className="w-full">
+          <Select value={filters.status} onChange={(e) => setFilter('status', e.target.value)}>
+            <option value="">All statuses</option>
+            <option value="due">Due</option>
+            <option value="partial">Partial</option>
+            <option value="paid">Paid</option>
+            <option value="cancelled">Cancelled</option>
+          </Select>
+        </div>
+        <div className="w-full">
+          <Select value={filters.type} onChange={(e) => setFilter('type', e.target.value)}>
+            <option value="">All bill types</option>
+            <option value="regular">Sales invoices</option>
+            <option value="credit">Credit bills</option>
+          </Select>
+        </div>
+        <div className="w-full">
+          <Select value={filters.store_id} onChange={(e) => setFilter('store_id', e.target.value)}>
+            <option value="">All stores</option>
+            {stores.map((s) => (
+              <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
+            ))}
+          </Select>
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
+          <div className="w-full">
+            <Input type="date" aria-label="From date" title="From date" value={filters.from} onChange={(e) => setFilter('from', e.target.value)} />
+          </div>
+          <span className="pb-2 text-xs text-[var(--muted)]">to</span>
+          <div className="w-full">
+            <Input type="date" aria-label="To date" title="To date" value={filters.to} min={filters.from || undefined} onChange={(e) => setFilter('to', e.target.value)} />
+          </div>
+        </div>
+          </div>
+          <div className="mt-5 flex gap-2">
+            <Button variant="secondary" className="flex-1 py-3" onClick={() => { clearFilters(); setFiltersOpen(false) }}>Clear</Button>
+            <Button className="flex-1 py-3" onClick={() => setFiltersOpen(false)}>Show invoices</Button>
+          </div>
+        </Modal>
+      )}
 
       <Card className="overflow-x-auto">
         {invoicesQuery.isLoading ? (
@@ -236,7 +295,37 @@ export function InvoicesPage() {
         ) : invoices.length === 0 ? (
           <EmptyState message={hasFilters ? "No invoices match your search or filters." : "No invoices found."} />
         ) : (
-          <table className="w-full text-sm">
+          <>
+          <ul className="divide-y divide-[var(--line)] md:hidden">
+            {invoices.map((inv) => (
+              <li key={inv.id} className="flex items-stretch">
+                <Link to={`/invoices/${inv.id}`} className="min-w-0 flex-1 px-4 py-3.5 active:bg-[var(--paper)]">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate font-mono text-[13px] font-extrabold text-[var(--ink)]">{inv.invoice_no}</span>
+                    {inv.is_credit && <span className="rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--warning)]">Credit</span>}
+                    <span className="ml-auto shrink-0"><StatusBadge status={inv.status} /></span>
+                  </div>
+                  <div className="mt-1 flex items-baseline justify-between gap-3">
+                    <span className="truncate text-sm font-semibold text-[var(--ink)]">{inv.customer_name || inv.customer?.name || 'Walk-in Customer'}</span>
+                    <span className="shrink-0 text-[15px] font-bold tabular-nums text-[var(--ink)]">{Number(inv.total).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                  </div>
+                  <div className="mt-0.5 flex items-baseline justify-between gap-3 text-xs text-[var(--muted)]">
+                    <span className="truncate">{new Date(inv.created_at).toLocaleDateString()}{(inv.customer_phone || inv.customer?.phone) ? ` · ${inv.customer_phone || inv.customer?.phone}` : ''}</span>
+                    {Number(inv.due_amount) > 0 && <span className="shrink-0 font-semibold tabular-nums text-[var(--critical)]">Due {Number(inv.due_amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>}
+                  </div>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setActionsFor(inv)}
+                  className="flex w-12 shrink-0 items-center justify-center border-l border-[var(--line)] text-[var(--muted)] active:bg-[var(--paper)]"
+                  aria-label={`Actions for ${inv.invoice_no}`}
+                >
+                  <MoreHorizontal className="h-5 w-5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <table className="hidden w-full text-sm md:table">
             <thead>
               <tr className="border-b border-[var(--line)] text-left text-xs uppercase tracking-wide text-[var(--muted)]">
                 <th className="px-4 py-3">Invoice No</th>
@@ -300,68 +389,22 @@ export function InvoicesPage() {
 
                       <WhatsAppSendButton invoice={inv} compact />
 
-                      {hasDeliveryDetails(inv) && (
-                        <button
-                          onClick={() => openPdf(inv, 'delivery')}
-                          disabled={downloadingId === `${inv.id}-delivery`}
-                          className="flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-xs font-bold text-[var(--accent-2)] hover:bg-[var(--accent-soft)] transition shadow-2xs disabled:opacity-50"
-                          title="Print delivery note (From / To label)"
-                        >
-                          <Truck className="h-3.5 w-3.5" />
-                          <span>{downloadingId === `${inv.id}-delivery` ? '…' : 'Delivery Note'}</span>
-                        </button>
-                      )}
-
-                      {(inv.customer_tin || inv.customer?.tin) && (
                       <button
-                        onClick={() => openPdf(inv, 'vat')}
-                        disabled={downloadingId === `${inv.id}-vat`}
-                        className="flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-xs font-bold text-[var(--accent-2)] hover:bg-[var(--accent-soft)] transition shadow-2xs disabled:opacity-50"
-                        title="Download tax invoice / VAT bill (PDF)"
+                        type="button"
+                        onClick={() => setActionsFor(inv)}
+                        className="flex items-center rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-[var(--muted)] hover:bg-[var(--paper)] hover:text-[var(--ink)] transition shadow-2xs"
+                        title="More: delivery note, VAT bill, edit, void, delete"
+                        aria-label={`More actions for ${inv.invoice_no}`}
                       >
-                        <FileDown className="h-3.5 w-3.5" />
-                        <span>{downloadingId === `${inv.id}-vat` ? '…' : 'VAT Bill'}</span>
+                        <MoreHorizontal className="h-4 w-4" />
                       </button>
-                      )}
-
-                      <Link
-                        to={`/invoices/${inv.id}/edit`}
-                        className="flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-xs font-bold text-[var(--ink)] hover:bg-[var(--paper)] transition shadow-2xs"
-                        title="Edit Invoice"
-                      >
-                        <Pencil className="h-3.5 w-3.5 text-[var(--muted)]" />
-                        <span>Edit</span>
-                      </Link>
-
-                      {inv.status !== 'cancelled' && can('void_invoice') && (
-                        <button
-                          onClick={() => handleVoid(inv)}
-                          disabled={voidMutation.isPending}
-                          className="flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-xs font-bold text-[var(--critical)] hover:bg-[var(--critical-soft)] transition shadow-2xs disabled:opacity-50"
-                          title="Void invoice (cancel it and restore stock; it stays on record)"
-                        >
-                          <Ban className="h-3.5 w-3.5" />
-                          <span>Void</span>
-                        </button>
-                      )}
-
-                      {isAdmin && (
-                        <button
-                          onClick={() => handleDelete(inv)}
-                          disabled={deleteMutation.isPending}
-                          className="flex items-center gap-1 rounded-lg border border-[var(--critical)] bg-[var(--critical-soft)] px-2 py-1 text-xs font-bold text-[var(--critical)] hover:opacity-80 transition shadow-2xs disabled:opacity-50"
-                          title="Admin only: permanently delete this invoice"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          <span>Delete</span>
-                        </button>
-                      )}
                     </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </>
         )}
         {meta && meta.total > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] px-4 py-3 text-xs text-[var(--muted)]">
@@ -395,6 +438,25 @@ export function InvoicesPage() {
           </div>
         )}
       </Card>
+
+      {actionsFor && (
+        <ActionSheet
+          title={actionsFor.invoice_no}
+          subtitle={`${actionsFor.customer_name || actionsFor.customer?.name || 'Walk-in Customer'} · LKR ${Number(actionsFor.total).toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+          onClose={() => setActionsFor(null)}
+          actions={[
+            { label: 'View invoice', icon: Eye, to: `/invoices/${actionsFor.id}` },
+            { label: 'Bill PDF', icon: FileDown, onClick: () => openPdf(actionsFor) },
+            actionsFor.status !== 'cancelled' && { label: 'Send on WhatsApp', icon: MessageCircle, color: '#1fa855', onClick: () => setWhatsappFor(actionsFor) },
+            hasDeliveryDetails(actionsFor) && { label: 'Delivery note', icon: Truck, onClick: () => openPdf(actionsFor, 'delivery') },
+            (actionsFor.customer_tin || actionsFor.customer?.tin) && { label: 'VAT bill', icon: FileDown, onClick: () => openPdf(actionsFor, 'vat') },
+            { label: 'Edit invoice', icon: Pencil, to: `/invoices/${actionsFor.id}/edit` },
+            actionsFor.status !== 'cancelled' && can('void_invoice') && { label: 'Void invoice', hint: 'Cancels it and restores stock', icon: Ban, danger: true, onClick: () => handleVoid(actionsFor) },
+            isAdmin && { label: 'Delete invoice', hint: 'Admin only, cannot be undone', icon: Trash2, danger: true, onClick: () => handleDelete(actionsFor) },
+          ]}
+        />
+      )}
+      {whatsappFor && <WhatsAppSendModal invoice={whatsappFor} onClose={() => setWhatsappFor(null)} />}
     </div>
   )
 }

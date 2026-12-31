@@ -77,7 +77,7 @@ export function CustomersPage() {
         ) : customers.length === 0 ? (
           <EmptyState message="No customers found." />
         ) : (
-          <table className="w-full text-sm">
+          <table className="stack w-full text-sm">
             <thead>
               <tr className="border-b border-[var(--line)] text-left text-xs uppercase tracking-wide text-[var(--muted)]">
                 <th className="px-4 py-3">Name</th>
@@ -90,21 +90,21 @@ export function CustomersPage() {
             <tbody>
               {customers.map((c) => (
                 <tr key={c.id} className="border-b border-[var(--line)] last:border-0">
-                  <td className="px-4 py-3">
+                  <td className="stack-title px-4 py-3">
                     <Link to={`/customers/${c.id}`} className="font-medium text-[var(--accent-2)] hover:underline">
                       {c.name}
                     </Link>
                   </td>
-                  <td className="px-4 py-3">{c.phone || '—'}</td>
-                  <td className="px-4 py-3">{c.vehicle_no || '—'}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">
+                  <td data-label="Phone" className="px-4 py-3">{c.phone || '—'}</td>
+                  <td data-label="Vehicle" className="px-4 py-3">{c.vehicle_no || '—'}</td>
+                  <td data-label="Current due" className="px-4 py-3 text-right tabular-nums">
                     {Number(c.current_due) > 0 ? (
                       <span className="text-[var(--critical)] font-semibold">{Number(c.current_due).toFixed(2)}</span>
                     ) : (
                       '0.00'
                     )}
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="stack-actions px-4 py-3 text-right">
                     {can('manage_customers') && (
                       <>
                         <Link to={`/customers/${c.id}`} className="mr-3 text-xs font-semibold text-[var(--accent-2)] hover:underline">History</Link>

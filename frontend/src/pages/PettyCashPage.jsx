@@ -442,9 +442,9 @@ export function PettyCashPage() {
         </div>
 
         {/* Filter Toolbar */}
-        <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5 border-b border-[var(--line)] bg-[var(--surface)]">
+        <div className="grid grid-cols-2 gap-3 p-4 lg:grid-cols-5 border-b border-[var(--line)] bg-[var(--surface)]">
           {/* Search */}
-          <div className="relative">
+          <div className="relative col-span-2 lg:col-span-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--muted)]" />
             <input
               type="text"
@@ -489,17 +489,17 @@ export function PettyCashPage() {
             value={fromDate}
             onChange={(e) => setFromDate(e.target.value)}
             title="From Date"
-            className="rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-2 text-xs outline-none focus:border-[var(--accent)] text-[var(--ink)]"
+            className="min-w-0 rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-2 text-xs outline-none focus:border-[var(--accent)] text-[var(--ink)]"
           />
 
           {/* Date to & Mine filter */}
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <input
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
               title="To Date"
-              className="w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-2 text-xs outline-none focus:border-[var(--accent)] text-[var(--ink)]"
+              className="w-full min-w-0 rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-2 text-xs outline-none focus:border-[var(--accent)] text-[var(--ink)]"
             />
             <label className="flex items-center gap-1.5 text-xs whitespace-nowrap cursor-pointer text-[var(--muted)] hover:text-[var(--ink)] select-none">
               <input
@@ -515,7 +515,7 @@ export function PettyCashPage() {
 
         {/* Vouchers Table */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="stack w-full text-left text-xs">
             <thead className="border-b border-[var(--line)] bg-[var(--paper)]/60 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
               <tr>
                 <th className="px-4 py-3 whitespace-nowrap">Voucher No</th>
@@ -542,19 +542,19 @@ export function PettyCashPage() {
                     className="hover:bg-[var(--paper)]/40 transition group"
                   >
                     {/* Voucher No */}
-                    <td className="px-4 py-3 font-mono font-bold text-[var(--ink)] whitespace-nowrap">
+                    <td className="stack-title px-4 py-3 font-mono font-bold text-[var(--ink)] whitespace-nowrap">
                       <span className="rounded-md border border-[var(--line)] bg-[var(--paper)] px-2 py-0.5 text-[11px]">
                         {v.voucher_no}
                       </span>
                     </td>
 
                     {/* Date */}
-                    <td className="px-4 py-3 whitespace-nowrap text-[var(--muted)]">
+                    <td data-label="Date" className="px-4 py-3 whitespace-nowrap text-[var(--muted)]">
                       {v.expense_date}
                     </td>
 
                     {/* Requester */}
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    <td data-label="Requested by" className="px-4 py-3 whitespace-nowrap">
                       <div className="font-semibold text-[var(--ink)]">{v.user?.name ?? 'Staff'}</div>
                       <div className="text-[10px] text-[var(--muted)]">
                         {v.store?.name ? `${v.store.name}` : 'Main Store'}
@@ -562,14 +562,14 @@ export function PettyCashPage() {
                     </td>
 
                     {/* Category */}
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    <td data-label="Category" className="px-4 py-3 whitespace-nowrap">
                       <span className="rounded-full bg-[var(--line)]/60 px-2 py-0.5 text-[11px] font-medium text-[var(--ink)]">
                         {v.category}
                       </span>
                     </td>
 
                     {/* Purpose / Receipt */}
-                    <td className="px-4 py-3">
+                    <td data-label="Purpose" className="stack-block px-4 py-3">
                       <div className="text-[var(--ink)] line-clamp-2 max-w-sm">{v.description}</div>
                       <div className="mt-1 flex items-center gap-2 text-[10px] text-[var(--muted)]">
                         {v.receipt_reference && (
@@ -592,7 +592,7 @@ export function PettyCashPage() {
                     </td>
 
                     {/* Amount */}
-                    <td className="px-4 py-3 text-right font-mono text-sm font-bold text-[var(--ink)] whitespace-nowrap">
+                    <td data-label="Amount (LKR)" className="px-4 py-3 text-right font-mono text-sm font-bold text-[var(--ink)] whitespace-nowrap">
                       {(Number(v.amount) || 0).toLocaleString('en-LK', {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
@@ -600,7 +600,7 @@ export function PettyCashPage() {
                     </td>
 
                     {/* Status */}
-                    <td className="px-4 py-3 text-center whitespace-nowrap">
+                    <td data-label="Status" className="px-4 py-3 text-center whitespace-nowrap">
                       <span
                         className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                           v.status === 'paid'
@@ -617,7 +617,7 @@ export function PettyCashPage() {
                     </td>
 
                     {/* Actions */}
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <td className="stack-actions px-4 py-3 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1">
                         {/* View Details */}
                         <button

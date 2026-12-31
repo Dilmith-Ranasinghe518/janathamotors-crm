@@ -20,7 +20,7 @@ export function InstallAppButton() {
         type="button"
         onClick={() => (ios ? setShowIosHelp(true) : promptInstall())}
         title="Install this app on this device"
-        className="flex items-center gap-1.5 rounded-full border border-[var(--accent)] bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-bold text-[var(--accent)] hover:opacity-90"
+        className="flex items-center gap-1.5 rounded-full border border-[var(--accent)] bg-[var(--accent-soft)] px-2.5 py-1.5 sm:px-3 text-xs font-bold text-[var(--accent)] hover:opacity-90"
       >
         <Download className="h-3.5 w-3.5" />
         <span className="hidden sm:inline">Install app</span>

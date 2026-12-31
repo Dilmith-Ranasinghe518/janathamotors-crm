@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { createPortal } from 'react-dom'
 import { Eye, EyeOff } from 'lucide-react'
@@ -89,11 +89,11 @@ export function Select({ label, error, className, containerClassName, children, 
 export function PageHeader({ title, description, actions }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
-      <div>
-        <h1 className="text-2xl font-bold text-[var(--ink)]">{title}</h1>
+      <div className="min-w-0">
+        <h1 className="text-xl font-bold text-[var(--ink)] sm:text-2xl">{title}</h1>
         {description && <p className="text-sm text-[var(--muted)] mt-1">{description}</p>}
       </div>
-      {actions && <div className="flex gap-2">{actions}</div>}
+      {actions && <div className="flex w-full flex-wrap gap-2 sm:w-auto">{actions}</div>}
     </div>
   )
 }
@@ -124,26 +124,77 @@ export function EmptyState({ message }) {
   )
 }
 
+/** Locks page scrolling while a sheet or dialog is open (nested sheets share one lock). */
+let scrollLocks = 0
+export function useScrollLock() {
+  useEffect(() => {
+    if (scrollLocks++ === 0) document.documentElement.classList.add('overflow-hidden')
+    return () => {
+      if (--scrollLocks === 0) document.documentElement.classList.remove('overflow-hidden')
+    }
+  }, [])
+}
+
+/**
+ * Swipe-down-to-close for a bottom sheet: attach the returned handlers to its grab area and
+ * `style` to the sheet. Only used on phones (the sheet is a centred dialog on larger screens).
+ */
+export function useSwipeToClose(onClose) {
+  const start = useRef(null)
+  const [drag, setDrag] = useState(0)
+  const handlers = {
+    onTouchStart: (e) => {
+      start.current = e.touches[0].clientY
+    },
+    onTouchMove: (e) => {
+      if (start.current !== null) setDrag(Math.max(0, e.touches[0].clientY - start.current))
+    },
+    onTouchEnd: () => {
+      if (drag > 90) onClose?.()
+      start.current = null
+      setDrag(0)
+    },
+  }
+  return { handlers, style: drag ? { transform: `translateY(${drag}px)`, transition: 'none' } : undefined }
+}
+
 export function Modal({ title, onClose, children, wide = false }) {
+  useScrollLock()
+  const swipe = useSwipeToClose(onClose)
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose?.()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
   // Rendered at the page root so a parent with a blur/transform (like the sticky header) can't trap or clip it.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/50 backdrop-blur-xs sm:items-start sm:p-4 sm:pt-12">
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/50 backdrop-blur-xs sm:items-start sm:p-4 sm:pt-12"
+    >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={typeof title === 'string' ? title : undefined}
+        style={swipe.style}
         className={clsx(
           // Phones: a bottom sheet the width of the screen. Larger screens: a centred dialog.
-          'w-full max-h-[92dvh] overflow-y-auto rounded-t-2xl border border-[var(--line)] bg-[var(--surface)] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl transition-all sm:max-h-[90vh] sm:rounded-2xl sm:p-6',
+          'sheet-in w-full max-h-[92dvh] overflow-y-auto rounded-t-3xl border border-[var(--line)] bg-[var(--surface)] px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl transition-transform sm:max-h-[90vh] sm:rounded-2xl sm:p-6',
           wide ? 'max-w-3xl' : 'max-w-md'
         )}
       >
-        <div className="mb-4 flex items-center justify-between border-b border-[var(--line)] pb-3">
-          <h2 className="text-base sm:text-lg font-bold text-[var(--ink)]">{title}</h2>
-          <button
-            onClick={onClose}
-            className="rounded-full p-1.5 text-[var(--muted)] hover:bg-[var(--paper)] hover:text-[var(--ink)]"
-            aria-label="Close"
-          >
-            ✕
-          </button>
+        <div {...swipe.handlers} className="sticky top-0 z-10 -mx-4 mb-4 bg-[var(--surface)] px-4 pt-2 sm:static sm:mx-0 sm:px-0 sm:pt-0">
+          <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-[var(--line)] sm:hidden" aria-hidden="true" />
+          <div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
+            <h2 className="text-base sm:text-lg font-bold text-[var(--ink)]">{title}</h2>
+            <button
+              onClick={onClose}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--paper)] hover:text-[var(--ink)]"
+              aria-label="Close"
+            >
+              ✕
+            </button>
+          </div>
         </div>
         {children}
       </div>
