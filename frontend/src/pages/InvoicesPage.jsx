@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, Eye, FileDown, Pencil, Trash2, Truck, Plus, CreditCard, Search, X, ChevronLeft, ChevronRight, MoreHorizontal, SlidersHorizontal, MessageCircle } from 'lucide-react'
+import { Ban, Eye, FileDown, Pencil, Trash2, Truck, Plus, CreditCard, Search, X, ChevronLeft, ChevronRight, MoreHorizontal, SlidersHorizontal, MessageCircle, Printer } from 'lucide-react'
 import { api, apiErrorMessage } from '../lib/api'
 import { Button, Card, EmptyState, Input, Modal, PageHeader, Select, StatusBadge } from '../components/ui'
 import { ActionSheet } from '../components/ActionSheet'
@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext'
 import { PartsFinderButton } from '../components/PartsFinder'
 import { useNetwork } from '../context/NetworkContext'
 import { WhatsAppSendButton, WhatsAppSendModal } from '../components/WhatsAppSend'
+import { printInvoicePdf } from '../lib/printPdf'
 
 /** A delivery note needs the customer's name plus an address or phone number. */
 function hasDeliveryDetails(inv) {
@@ -107,6 +108,18 @@ export function InvoicesPage() {
       const file = new Blob([response.data], { type: 'application/pdf' })
       const url = URL.createObjectURL(file)
       window.open(url, '_blank')
+    } finally {
+      setDownloadingId(null)
+    }
+  }
+
+  async function printBill(inv, type = 'normal') {
+    setDownloadingId(`${inv.id}-print-${type}`)
+    try {
+      const suffix = type === 'vat' ? '-VAT' : type === 'delivery' ? '-delivery-note' : ''
+      await printInvoicePdf(inv.id, type, `${inv.invoice_no}${suffix}.pdf`.replace(/[\\/]/g, '-'))
+    } catch {
+      window.alert('Could not prepare the bill for printing. Please try again.')
     } finally {
       setDownloadingId(null)
     }
@@ -378,6 +391,17 @@ export function InvoicesPage() {
                       </Link>
 
                       <button
+                        onClick={() => printBill(inv)}
+                        disabled={downloadingId === `${inv.id}-print-normal`}
+                        className="flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-xs font-bold text-[var(--ink)] hover:bg-[var(--paper)] transition shadow-2xs disabled:opacity-50"
+                        title="Print bill"
+                        aria-label={`Print ${inv.invoice_no}`}
+                      >
+                        <Printer className="h-3.5 w-3.5 text-[var(--accent)]" />
+                        <span>{downloadingId === `${inv.id}-print-normal` ? '…' : 'Print'}</span>
+                      </button>
+
+                      <button
                         onClick={() => openPdf(inv)}
                         disabled={downloadingId === `${inv.id}-normal`}
                         className="flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-xs font-bold text-[var(--accent-2)] hover:bg-[var(--accent-soft)] transition shadow-2xs disabled:opacity-50"
@@ -446,10 +470,12 @@ export function InvoicesPage() {
           onClose={() => setActionsFor(null)}
           actions={[
             { label: 'View invoice', icon: Eye, to: `/invoices/${actionsFor.id}` },
+            { label: 'Print bill', icon: Printer, onClick: () => printBill(actionsFor) },
             { label: 'Bill PDF', icon: FileDown, onClick: () => openPdf(actionsFor) },
             actionsFor.status !== 'cancelled' && { label: 'Send on WhatsApp', icon: MessageCircle, color: '#1fa855', onClick: () => setWhatsappFor(actionsFor) },
             hasDeliveryDetails(actionsFor) && { label: 'Delivery note', icon: Truck, onClick: () => openPdf(actionsFor, 'delivery') },
             (actionsFor.customer_tin || actionsFor.customer?.tin) && { label: 'VAT bill', icon: FileDown, onClick: () => openPdf(actionsFor, 'vat') },
+            (actionsFor.customer_tin || actionsFor.customer?.tin) && { label: 'Print VAT bill', icon: Printer, onClick: () => printBill(actionsFor, 'vat') },
             { label: 'Edit invoice', icon: Pencil, to: `/invoices/${actionsFor.id}/edit` },
             actionsFor.status !== 'cancelled' && can('void_invoice') && { label: 'Void invoice', hint: 'Cancels it and restores stock', icon: Ban, danger: true, onClick: () => handleVoid(actionsFor) },
             isAdmin && { label: 'Delete invoice', hint: 'Admin only, cannot be undone', icon: Trash2, danger: true, onClick: () => handleDelete(actionsFor) },

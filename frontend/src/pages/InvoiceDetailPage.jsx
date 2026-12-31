@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, FileDown, Hash, MessageCircle, MoreHorizontal, Pencil, Trash2, Truck } from 'lucide-react'
+import { Ban, FileDown, Hash, MessageCircle, MoreHorizontal, Pencil, Printer, Trash2, Truck } from 'lucide-react'
 import { api, apiErrorMessage } from '../lib/api'
 import { Button, Card, EmptyState, Input, Modal, PageHeader, Select, StatusBadge } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { WhatsAppSendButton, WhatsAppSendModal } from '../components/WhatsAppSend'
 import { ActionSheet } from '../components/ActionSheet'
+import { printInvoicePdf } from '../lib/printPdf'
 
 export function InvoiceDetailPage() {
   const { id } = useParams()
@@ -78,6 +79,18 @@ export function InvoiceDetailPage() {
     }
   }
 
+  async function printBill(type = 'normal') {
+    setDownloading(`print-${type}`)
+    try {
+      const suffix = type === 'vat' ? '-VAT' : type === 'delivery' ? '-delivery-note' : ''
+      await printInvoicePdf(id, type, `${invoice.invoice_no}${suffix}.pdf`.replace(/[\\/]/g, '-'))
+    } catch {
+      window.alert('Could not prepare the bill for printing. Please try again.')
+    } finally {
+      setDownloading(null)
+    }
+  }
+
   if (isLoading) return <p className="text-sm text-[var(--muted)]">Loading…</p>
   if (!invoice) return <EmptyState message="Invoice not found." />
 
@@ -89,7 +102,7 @@ export function InvoiceDetailPage() {
         actions={
           <>
             {/* Phones: the main three actions, the rest in a bottom sheet */}
-            <div className="grid w-full grid-cols-3 gap-2 sm:hidden">
+            <div className="grid w-full grid-cols-4 gap-2 sm:hidden">
               {invoice.status !== 'cancelled' && can('create_invoice') ? (
                 <Button variant="secondary" className="py-2.5" onClick={() => setWhatsappOpen(true)}>
                   <MessageCircle className="h-4 w-4" style={{ color: '#1fa855' }} /> WhatsApp
@@ -98,11 +111,14 @@ export function InvoiceDetailPage() {
               <Button variant="secondary" className="py-2.5" onClick={() => downloadPdf('normal')} disabled={Boolean(downloading)}>
                 <FileDown className="h-4 w-4" /> {downloading === 'normal' ? '…' : 'PDF'}
               </Button>
+              <Button variant="secondary" className="py-2.5" onClick={() => printBill('normal')} disabled={Boolean(downloading)}>
+                <Printer className="h-4 w-4" /> {downloading === 'print-normal' ? '…' : 'Print'}
+              </Button>
               <Button variant="secondary" className="py-2.5" onClick={() => setMoreOpen(true)}>
                 <MoreHorizontal className="h-4 w-4" /> More
               </Button>
               {invoice.due_amount > 0 && invoice.status !== 'cancelled' && can('create_invoice') && (
-                <Button className="col-span-3 py-3 text-base" onClick={() => setPayOpen(true)}>Record payment</Button>
+                <Button className="col-span-4 py-3 text-base" onClick={() => setPayOpen(true)}>Record payment</Button>
               )}
             </div>
             <div className="hidden flex-wrap items-center gap-2 sm:flex">
@@ -127,6 +143,9 @@ export function InvoiceDetailPage() {
                 Change number
               </Button>
             )}
+            <Button variant="secondary" onClick={() => printBill('normal')} disabled={Boolean(downloading)}>
+              <Printer className="h-4 w-4 text-[var(--accent)]" /> {downloading === 'print-normal' ? 'Preparing…' : 'Print'}
+            </Button>
             <Button variant="secondary" onClick={() => downloadPdf('normal')} disabled={Boolean(downloading)}>
               {downloading === 'normal' ? 'Preparing…' : 'PDF'}
             </Button>
@@ -172,7 +191,9 @@ export function InvoiceDetailPage() {
             invoice.status !== 'cancelled' && can('create_invoice') && { label: 'Edit invoice', icon: Pencil, onClick: () => navigate(`/invoices/${invoice.id}/edit`) },
             can('edit_invoice_number') && { label: 'Change number', icon: Hash, onClick: () => { setNewNumber(invoice.invoice_no); setNumberError(''); setNumberOpen(true) } },
             (invoice.customer_name || invoice.customer?.name) && (invoice.customer_address || invoice.customer?.address || invoice.customer_phone || invoice.customer?.phone) && { label: 'Delivery note', icon: Truck, onClick: () => downloadPdf('delivery') },
+            (invoice.customer_name || invoice.customer?.name) && (invoice.customer_address || invoice.customer?.address || invoice.customer_phone || invoice.customer?.phone) && { label: 'Print delivery note', icon: Printer, onClick: () => printBill('delivery') },
             (invoice.customer_tin || invoice.customer?.tin) && { label: 'VAT bill', icon: FileDown, onClick: () => downloadPdf('vat') },
+            (invoice.customer_tin || invoice.customer?.tin) && { label: 'Print VAT bill', icon: Printer, onClick: () => printBill('vat') },
             invoice.status !== 'cancelled' && can('void_invoice') && { label: 'Void invoice', hint: 'Cancels it and restores stock', icon: Ban, danger: true, onClick: () => window.confirm('Void this invoice and restore stock?') && voidMutation.mutate() },
             isAdmin && { label: 'Delete invoice', hint: 'Cannot be undone', icon: Trash2, danger: true, onClick: () => window.confirm(`Permanently delete ${invoice.invoice_no}? This cannot be undone.\n\nIts stock is put back, its payments are removed and any unpaid balance comes off the customer's account.`) && deleteMutation.mutate() },
           ]}
