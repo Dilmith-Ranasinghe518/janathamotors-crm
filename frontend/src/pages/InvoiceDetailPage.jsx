@@ -5,6 +5,7 @@ import { Pencil } from 'lucide-react'
 import { api, apiErrorMessage } from '../lib/api'
 import { Button, Card, EmptyState, Input, Modal, PageHeader, Select, StatusBadge } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
+import { WhatsAppSendButton } from '../components/WhatsAppSend'
 
 export function InvoiceDetailPage() {
   const { id } = useParams()
@@ -108,6 +109,7 @@ export function InvoiceDetailPage() {
             <Button variant="secondary" onClick={() => downloadPdf('normal')} disabled={Boolean(downloading)}>
               {downloading === 'normal' ? 'Preparing…' : 'PDF'}
             </Button>
+            {can('create_invoice') && <WhatsAppSendButton invoice={invoice} />}
             {(invoice.customer_name || invoice.customer?.name) &&
               (invoice.customer_address || invoice.customer?.address || invoice.customer_phone || invoice.customer?.phone) && (
                 <Button variant="secondary" onClick={() => downloadPdf('delivery')} disabled={Boolean(downloading)}>

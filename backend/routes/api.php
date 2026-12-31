@@ -27,6 +27,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::get('/maintenance-status', [SettingController::class, 'publicStatus']);
+// Bill PDF for customers, from the signed link sent on WhatsApp (no sign-in; the signature is checked).
+Route::get('/bill/{id}', [InvoiceController::class, 'sharedPdf'])->name('invoices.shared-pdf')->whereNumber('id')->middleware(['signed:relative', 'throttle:30,1']);
 
 Route::middleware(['auth:sanctum', 'active', 'maintenance', 'throttle:api'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
@@ -82,6 +84,7 @@ Route::middleware(['auth:sanctum', 'active', 'maintenance', 'throttle:api'])->gr
     Route::post('/invoices/{invoice}/void', [InvoiceController::class, 'void'])->middleware('permission:void_invoice');
     Route::delete('/invoices/{invoice}', [InvoiceController::class, 'destroy'])->middleware('role:Admin');
     Route::get('/invoices/{invoice}/pdf', [InvoiceController::class, 'pdf'])->middleware('permission:create_invoice');
+    Route::post('/invoices/{invoice}/whatsapp', [InvoiceController::class, 'whatsapp'])->middleware('permission:create_invoice');
     Route::get('/invoices/{invoice}/delivery-note', [InvoiceController::class, 'deliveryNote'])->middleware('permission:create_invoice');
     Route::post('/invoices/{invoice}/payments', [PaymentController::class, 'store'])->middleware('permission:create_invoice');
 

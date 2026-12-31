@@ -514,11 +514,117 @@ class InvoiceController extends Controller
 
     public function pdf(Request $request, Invoice $invoice)
     {
+        [$pdf, $fileName] = $this->buildBill($invoice, $request->query('type') === 'vat');
+
+        return $pdf->download($fileName);
+    }
+
+    /** How long a bill link sent to a customer on WhatsApp keeps working. */
+    public const SHARE_LINK_DAYS = 30;
+
+    /**
+     * Everything needed to send the bill on WhatsApp: the customer's number in international form
+     * (empty if unknown, so WhatsApp asks for a contact), a ready message and a signed link to the PDF
+     * that works without signing in, for SHARE_LINK_DAYS days.
+     */
+    public function whatsapp(Request $request, Invoice $invoice)
+    {
+        $data = $request->validate(['type' => ['nullable', Rule::in(['normal', 'vat'])]]);
+        if ($invoice->status === 'cancelled') {
+            return response()->json(['message' => 'This invoice was voided, so it cannot be sent.'], 422);
+        }
+        $invoice->load('customer');
+        $order = WhatsappOrder::where('invoice_id', $invoice->id)->latest('id')->first();
+        $phone = $invoice->customer_phone ?: ($order?->customer_phone ?: $invoice->customer?->phone);
+        $name = $invoice->customer_name ?: ($invoice->customer?->name ?: $order?->customer_name);
+        $isVat = ($data['type'] ?? 'normal') === 'vat' && filled($invoice->customer_tin ?: $invoice->customer?->tin);
+
+        $url = url(\Illuminate\Support\Facades\URL::temporarySignedRoute(
+            'invoices.shared-pdf',
+            now()->addDays(self::SHARE_LINK_DAYS),
+            ['id' => $invoice->id, 'type' => $isVat ? 'vat' : null],
+            absolute: false,
+        ));
+
+        $company = $this->companyDetails()['name'];
+        $money = fn ($v) => 'LKR '.number_format((float) $v, 2);
+        $lines = [
+            'Hello'.($name ? ' '.trim($name) : '').',',
+            '',
+            "Thank you for choosing {$company}. Here is your ".($isVat ? 'tax invoice' : 'invoice')." {$invoice->invoice_no} for {$money($invoice->total)}."
+                .((float) $invoice->due_amount > 0 ? " Balance due: {$money($invoice->due_amount)}." : ''),
+            '',
+            $url,
+            '',
+            '(This link works for '.self::SHARE_LINK_DAYS.' days.)',
+        ];
+
+        return response()->json([
+            'phone' => self::whatsappNumber($phone),
+            'phone_display' => $phone,
+            'message' => implode("\n", $lines),
+            'url' => $url,
+            'file_name' => $this->billFileName($invoice, $isVat),
+            'type' => $isVat ? 'vat' : 'normal',
+        ]);
+    }
+
+    /**
+     * The bill PDF for a customer who opens the WhatsApp link. No sign-in: the route only answers
+     * a valid, unexpired signature (see whatsapp()), so the link cannot be guessed or changed.
+     */
+    public function sharedPdf(Request $request, string $id)
+    {
+        // Looked up only after the signature check (the route takes a plain id), so a changed
+        // link is refused the same way whether or not that invoice exists.
+        $invoice = Invoice::findOrFail($id);
+        if ($invoice->status === 'cancelled') {
+            return response('This invoice has been cancelled. Please contact us for details.', 410)->header('Content-Type', 'text/plain; charset=UTF-8');
+        }
+        [$pdf, $fileName] = $this->buildBill($invoice, $request->query('type') === 'vat');
+
+        return $pdf->stream($fileName)->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex');
+    }
+
+    /**
+     * A Sri Lankan or international phone number in the digits-only form WhatsApp links use
+     * (0771234567 -> 94771234567), or null if it does not look like a phone number.
+     */
+    public static function whatsappNumber(?string $phone): ?string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $phone);
+        if (str_starts_with($digits, '00')) {
+            $digits = substr($digits, 2);
+        }
+        if (strlen($digits) === 10 && $digits[0] === '0') {
+            $digits = '94'.substr($digits, 1);
+        } elseif (strlen($digits) === 9 && $digits[0] !== '0') {
+            $digits = '94'.$digits;
+        }
+
+        return strlen($digits) >= 10 && strlen($digits) <= 15 ? $digits : null;
+    }
+
+    private function billFileName(Invoice $invoice, bool $isVat): string
+    {
+        // Invoice numbers may contain "/" (e.g. JMINV/2026/00010), which a file name cannot.
+        $fileName = preg_replace('~[\\\\/:*?"<>|]+~', '-', $invoice->invoice_no);
+
+        return $isVat ? "{$fileName}-tax-invoice.pdf" : "{$fileName}.pdf";
+    }
+
+    /**
+     * The bill PDF and its file name: the normal bill, or the tax invoice when asked for and the purchaser has a TIN.
+     *
+     * @return array{0: \Barryvdh\DomPDF\PDF, 1: string}
+     */
+    private function buildBill(Invoice $invoice, bool $wantVat): array
+    {
         $invoice->load(['items.product.brand', 'items.product.vehicleBrand', 'items.product.vehicleModel', 'customer', 'creator:id,name']);
 
         // A tax invoice needs the purchaser's TIN; without one the normal bill is issued instead.
         $purchaserTin = $invoice->customer_tin ?: $invoice->customer?->tin;
-        $isVat = $request->query('type') === 'vat' && filled($purchaserTin);
+        $isVat = $wantVat && filled($purchaserTin);
         $logoPath = resource_path('images/logo.png');
 
         $pdf = Pdf::loadView('invoices.bill', [
@@ -534,10 +640,7 @@ class InvoiceController extends Controller
                 : null,
         ]);
 
-        // Invoice numbers may contain "/" (e.g. JMINV/2026/00010), which a download file name cannot.
-        $fileName = preg_replace('~[\\\\/:*?"<>|]+~', '-', $invoice->invoice_no);
-
-        return $pdf->download($isVat ? "{$fileName}-tax-invoice.pdf" : "{$fileName}.pdf");
+        return [$pdf, $this->billFileName($invoice, $isVat)];
     }
 
     /**

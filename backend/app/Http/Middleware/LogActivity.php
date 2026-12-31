@@ -34,7 +34,7 @@ class LogActivity
         'void' => 'Voided', 'number' => 'Changed number of', 'retry' => 'Retried', 'sync' => 'Sent all invoices to', 'payments' => 'Recorded payment on', 'entries' => 'Recorded stock in for', 'stock-in' => 'Switched Stock In on or off in', 'adjust-stock' => 'Adjusted stock of',
         'move' => 'Moved', 'status' => 'Changed status of', 'import' => 'Imported', 'flush' => 'Flushed',
         'maintenance' => 'Toggled maintenance mode in', 'password' => 'Changed password of',
-        'pdf' => 'Downloaded PDF of', 'delivery-note' => 'Printed delivery note for', 'export' => 'Exported', 'template' => 'Downloaded import template of',
+        'pdf' => 'Downloaded PDF of', 'whatsapp' => 'Prepared WhatsApp message for', 'delivery-note' => 'Printed delivery note for', 'export' => 'Exported', 'template' => 'Downloaded import template of',
     ];
 
     private const HIDDEN_INPUT = ['password', 'password_confirmation', 'current_password', 'token'];

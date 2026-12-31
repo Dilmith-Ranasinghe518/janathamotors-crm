@@ -1,0 +1,85 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Controllers\Api\InvoiceController;
+use App\Models\AuditLog;
+use App\Models\Product;
+use App\Models\Store;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class InvoiceWhatsappTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function invoice(array $extra = []): int
+    {
+        if (DB::getDriverName() === 'sqlite') {
+            DB::getPdo()->sqliteCreateFunction('REGEXP', fn ($pattern, $value) => (int) preg_match("~{$pattern}~", (string) $value), 2);
+        }
+        $store = Store::create(['name' => 'Main', 'code' => 'T-01', 'location' => 'Colombo']);
+        $product = Product::create(['name' => 'Door visor set', 'item_no' => '1', 'item_code' => '2268', 'cost_price' => 5000, 'selling_price' => 7500, 'store_id' => $store->id]);
+
+        return $this->postJson('/api/invoices', [
+            'items' => [['product_id' => $product->id, 'quantity' => 2, 'unit_price' => 7500]],
+            ...$extra,
+        ])->assertCreated()->json('id');
+    }
+
+    public function test_cashier_sends_bill_link_that_customer_opens_without_signing_in(): void
+    {
+        $this->artisan('db:seed', ['--class' => 'RolePermissionSeeder']);
+        $cashier = tap(User::factory()->create(), fn ($u) => $u->assignRole('Cashier'));
+        $this->actingAs($cashier);
+        $id = $this->invoice(['customer_name' => 'Nimal Perera', 'customer_phone' => '077 123 4567']);
+
+        $res = $this->postJson("/api/invoices/{$id}/whatsapp")->assertOk()->json();
+        $this->assertSame('94771234567', $res['phone']);
+        $this->assertStringContainsString('Hello Nimal Perera,', $res['message']);
+        $this->assertStringContainsString('LKR 15,000.00', $res['message']);
+        $this->assertStringContainsString($res['url'], $res['message']);
+        $this->assertTrue(AuditLog::where('action', 'invoice.whatsapp')->where('description', 'like', 'Prepared WhatsApp message for invoice%')->exists());
+
+        // The customer opens the link signed out
+        $this->app['auth']->forgetGuards();
+        $path = parse_url($res['url'], PHP_URL_PATH).'?'.parse_url($res['url'], PHP_URL_QUERY);
+        $pdf = $this->get($path)->assertOk();
+        $this->assertSame('application/pdf', $pdf->headers->get('Content-Type'));
+        $this->assertStringContainsString('inline', $pdf->headers->get('Content-Disposition'));
+
+        // Changing the link (another invoice, a removed signature) or letting it expire is refused
+        $this->get(str_replace("/bill/{$id}?", '/bill/'.($id + 1).'?', $path))->assertForbidden();
+        $this->get("/api/bill/{$id}")->assertForbidden();
+        $this->travel(InvoiceController::SHARE_LINK_DAYS + 1)->days();
+        $this->get($path)->assertForbidden();
+    }
+
+    public function test_voided_invoice_cannot_be_sent_and_its_link_stops_working(): void
+    {
+        $this->artisan('db:seed', ['--class' => 'RolePermissionSeeder']);
+        $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Admin')));
+        $id = $this->invoice();
+
+        $res = $this->postJson("/api/invoices/{$id}/whatsapp")->assertOk()->json();
+        $this->assertNull($res['phone'], 'No number: WhatsApp lets the cashier pick the contact');
+        $this->assertStringStartsWith('Hello,', $res['message']);
+
+        $this->postJson("/api/invoices/{$id}/void")->assertOk();
+        $this->postJson("/api/invoices/{$id}/whatsapp")->assertUnprocessable();
+        $this->get(parse_url($res['url'], PHP_URL_PATH).'?'.parse_url($res['url'], PHP_URL_QUERY))->assertStatus(410);
+    }
+
+    public function test_phone_numbers_become_whatsapp_numbers(): void
+    {
+        $this->assertSame('94771234567', InvoiceController::whatsappNumber('0771234567'));
+        $this->assertSame('94771234567', InvoiceController::whatsappNumber('+94 77 123 4567'));
+        $this->assertSame('94771234567', InvoiceController::whatsappNumber('0094771234567'));
+        $this->assertSame('94771234567', InvoiceController::whatsappNumber('771234567'));
+        $this->assertSame('447911123456', InvoiceController::whatsappNumber('+44 7911 123456'));
+        $this->assertNull(InvoiceController::whatsappNumber('12345'));
+        $this->assertNull(InvoiceController::whatsappNumber(null));
+    }
+}

@@ -7,6 +7,7 @@ import { Card, EmptyState, Input, PageHeader, Select, StatusBadge } from '../com
 import { useAuth } from '../context/AuthContext'
 import { PartsFinderButton } from '../components/PartsFinder'
 import { useNetwork } from '../context/NetworkContext'
+import { WhatsAppSendButton } from '../components/WhatsAppSend'
 
 /** A delivery note needs the customer's name plus an address or phone number. */
 function hasDeliveryDetails(inv) {
@@ -296,6 +297,8 @@ export function InvoicesPage() {
                         <FileDown className="h-3.5 w-3.5" />
                         <span>{downloadingId === `${inv.id}-normal` ? '…' : 'PDF'}</span>
                       </button>
+
+                      <WhatsAppSendButton invoice={inv} compact />
 
                       {hasDeliveryDetails(inv) && (
                         <button
