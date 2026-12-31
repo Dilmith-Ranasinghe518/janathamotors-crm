@@ -118,7 +118,7 @@ class InvoiceController extends Controller
             $dueAmount = $total - $paidAmount;
 
             $invoice = Invoice::create([
-                'invoice_no' => $this->nextInvoiceNumber(),
+                'invoice_no' => $this->nextInvoiceNumber($offlineSale ? ($data['sold_at'] ?? null) : null),
                 'customer_id' => $customerId,
                 'store_id' => $data['store_id'] ?? null,
                 'customer_name' => $customerName,
@@ -814,12 +814,28 @@ class InvoiceController extends Controller
         }
     }
 
-    protected function nextInvoiceNumber(): string
-    {
-        $row = DB::table('settings')->where('key', 'last_invoice_no')->lockForUpdate()->first();
+    /** Shop's local time zone: decides which year a bill belongs to. */
+    public const INVOICE_TIMEZONE = 'Asia/Colombo';
 
-        $next = $row ? (int) $row->value : 0;
-        $prefix = Setting::get('invoice_prefix', 'INV-');
+    /**
+     * Next number from the "Invoice prefix" setting. {YYYY} (or {YY}) in the prefix is
+     * replaced by the bill's year, and then the counter restarts at 1 every year:
+     * JM-{YYYY}- gives JM-2026-00142, then JM-2027-00001. Without it, one counter runs forever.
+     */
+    protected function nextInvoiceNumber(?string $soldAt = null): string
+    {
+        $template = (string) Setting::get('invoice_prefix', 'INV-');
+        $yearly = str_contains($template, '{YYYY}') || str_contains($template, '{YY}');
+
+        // An offline bill keeps the year it was made in, even if it uploads after New Year.
+        $date = ($soldAt ? \Illuminate\Support\Carbon::parse($soldAt) : now())->setTimezone(self::INVOICE_TIMEZONE);
+        $prefix = strtr($template, ['{YYYY}' => $date->format('Y'), '{YY}' => $date->format('y')]);
+        $key = $yearly ? 'last_invoice_no_'.$date->format('Y') : 'last_invoice_no';
+
+        // Make sure the counter row exists, so the lock below holds even for the year's first bill.
+        DB::table('settings')->insertOrIgnore(['key' => $key, 'value' => 0, 'created_at' => now(), 'updated_at' => now()]);
+        $row = DB::table('settings')->where('key', $key)->lockForUpdate()->first();
+        $next = (int) $row->value;
 
         // Skip numbers already taken by an invoice whose number was edited.
         do {
@@ -827,10 +843,7 @@ class InvoiceController extends Controller
             $number = $prefix.str_pad((string) $next, 5, '0', STR_PAD_LEFT);
         } while (Invoice::where('invoice_no', $number)->exists());
 
-        DB::table('settings')->updateOrInsert(
-            ['key' => 'last_invoice_no'],
-            ['value' => $next, 'updated_at' => now(), 'created_at' => now()]
-        );
+        DB::table('settings')->where('key', $key)->update(['value' => $next, 'updated_at' => now()]);
 
         return $number;
     }

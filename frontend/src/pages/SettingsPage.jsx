@@ -159,7 +159,12 @@ function CompanySettingsForm() {
           <Input label="VAT rate (%)" type="number" step="0.01" min="0" value={form.tax_rate ?? ''} onChange={field('tax_rate')} />
           <p className="mt-1 text-[11px] text-[var(--muted)]">Already included in selling prices — bills break it out, never add it on top.</p>
         </div>
-        <Input label="Invoice prefix" value={form.invoice_prefix ?? ''} onChange={field('invoice_prefix')} />
+        <div>
+          <Input label="Invoice prefix" placeholder="e.g. JM-{YYYY}-" value={form.invoice_prefix ?? ''} onChange={field('invoice_prefix')} />
+          <p className="mt-1 text-[11px] text-[var(--muted)]">
+            Put <b>{'{YYYY}'}</b> in it for the year: numbering then starts again at 00001 every 1 January (JM-{'{YYYY}'}- gives JM-{new Date().getFullYear()}-00001).
+          </p>
+        </div>
         <div>
           <Input
             label="Maximum discount without approval (%)"
