@@ -40,6 +40,8 @@ const WORDS = {
   buffer: 'bumper', bushing: 'bush', packing: 'gasket', assy: 'assembly',
   left: 'lh', right: 'rh', frt: 'front', tuktuk: 'threewheeler', maruti: 'suzuki',
   break: 'brake', lite: 'light',
+  // Vehicles sold under two names
+  viva: 'elite',
 }
 
 const hasDigit = (s) => /\d/.test(s)

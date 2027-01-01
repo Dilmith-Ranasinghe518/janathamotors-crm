@@ -115,4 +115,16 @@ class ProductSearchTest extends TestCase
         $this->assertCount(2, $page->json('data'));
         $this->assertSame(['BRAKE PAD 4', 'BRAKE PAD 5'], collect($this->getJson('/api/products?search=pad&per_page=2&page=3')->json('data'))->pluck('name')->all());
     }
+
+    public function test_viva_and_elite_are_the_same_vehicle(): void
+    {
+        $this->product('BOOT STEERING RACK ELITE', '1', null, '501');
+        $this->product('HEAD LAMP VIVA LH', '2', null, '502');
+        $this->product('BRAKE PAD AXIA', '3', null, '503');
+
+        // Both show; the name actually typed comes first.
+        $this->assertSame(['HEAD LAMP VIVA LH', 'BOOT STEERING RACK ELITE'], $this->search('viva'));
+        $this->assertSame(['BOOT STEERING RACK ELITE', 'HEAD LAMP VIVA LH'], $this->search('elite'));
+        $this->assertSame(['HEAD LAMP VIVA LH'], $this->search('elite head lamp'));
+    }
 }
