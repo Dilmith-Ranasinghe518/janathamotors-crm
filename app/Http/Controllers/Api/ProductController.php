@@ -13,6 +13,7 @@ use App\Models\VehicleBrand;
 use App\Models\VehicleModel;
 use App\Support\ProductSearch;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -20,7 +21,7 @@ class ProductController extends Controller
 {
     public function index(Request $request)
     {
-        $products = Product::query()
+        $query = Product::query()
             ->with(['category', 'brand', 'store', 'vehicleBrand', 'vehicleModel', 'sourceInvoice:id,invoice_no'])
             ->withSum('stockLedger as stock_on_hand', 'quantity')
             ->when(! $request->boolean('include_inactive'), fn ($q) => $q->where('is_active', true))
@@ -34,13 +35,42 @@ class ProductController extends Controller
             ->when($request->filled('search'), fn ($q) => ProductSearch::filter($q, (string) $request->string('search')))
             ->when($request->boolean('low_stock'), fn ($q) => $q->whereRaw(
                 '(select coalesce(sum(quantity), 0) from stock_ledger where stock_ledger.product_id = products.id) <= products.reorder_level'
-            ))
-            ->tap(fn ($q) => $this->applySort($q, $request))
-            ->paginate(min(max($request->integer('per_page', 100), 1), 1000));
+            ));
+        $perPage = min(max($request->integer('per_page', 100), 1), 1000);
+
+        // A search without a chosen column lists the best matches first.
+        $products = $request->filled('search') && ! $request->filled('sort')
+            ? $this->paginateByRelevance($query, $request, $perPage)
+            : $query->tap(fn ($q) => $this->applySort($q, $request))->paginate($perPage);
 
         $this->attachStoreStock($products->getCollection());
 
         return $products;
+    }
+
+    /** One page of search results in relevance order, after the other filters (store, category …). */
+    private function paginateByRelevance($query, Request $request, int $perPage): LengthAwarePaginator
+    {
+        $ordered = $this->relevanceOrder($query, (string) $request->string('search'));
+        $page = max(1, $request->integer('page', 1));
+        $slice = array_slice($ordered, ($page - 1) * $perPage, $perPage);
+        $position = array_flip($slice);
+        $items = $slice === []
+            ? collect()
+            : (clone $query)->whereIntegerInRaw('products.id', $slice)->get()->sortBy(fn ($p) => $position[$p->id])->values();
+
+        return new LengthAwarePaginator($items, count($ordered), $perPage, $page, [
+            'path' => $request->url(),
+            'query' => $request->query(),
+        ]);
+    }
+
+    /** Ids of the products this query returns, best search match first. */
+    private function relevanceOrder($query, string $search): array
+    {
+        $allowed = array_flip((clone $query)->reorder()->pluck('products.id')->all());
+
+        return array_values(array_filter(array_keys(ProductSearch::rank($search)), fn ($id) => isset($allowed[$id])));
     }
 
     /**
@@ -181,14 +211,6 @@ class ProductController extends Controller
             ->orderByRaw("CAST({$column} AS UNSIGNED) {$dir}")
             ->orderBy($column, $dir);
 
-        // A search without a chosen column lists the best matches first, then by Item Code.
-        if ($request->filled('search') && ! $request->filled('sort')) {
-            ProductSearch::orderByRelevance($query, (string) $request->string('search'));
-            $numeric('products.item_code')->orderBy('products.name')->orderBy('products.id');
-
-            return;
-        }
-
         match ($request->input('sort')) {
             'item_no' => $numeric('products.item_no'),
             'item_code' => $numeric('products.item_code'),
@@ -278,6 +300,10 @@ class ProductController extends Controller
             ))
             ->tap(fn ($q) => $this->applySort($q, $request))
             ->get();
+        if ($request->filled('search') && ! $request->filled('sort')) {
+            $position = array_flip(array_keys(ProductSearch::rank((string) $request->string('search'))));
+            $products = $products->sortBy(fn ($p) => $position[$p->id] ?? PHP_INT_MAX)->values();
+        }
 
         $filename = 'inventory_export_'.now()->format('Y-m-d_His').'.csv';
 

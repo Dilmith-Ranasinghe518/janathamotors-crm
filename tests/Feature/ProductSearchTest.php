@@ -70,4 +70,49 @@ class ProductSearchTest extends TestCase
         $this->getJson('/api/invoices?search=4553587Z01')->assertOk()->assertJsonPath('data.0.invoice_no', 'INV-1');
         $this->getJson('/api/invoices?search=nomatch')->assertOk()->assertJsonCount(0, 'data');
     }
+
+    public function test_smart_search_forgives_typos_plurals_and_trade_names(): void
+    {
+        $this->product('HEAD LAMP ASSY LH', '1', '81150-0D050', '101');
+        $this->product('TAIL LIGHT RH', '2', null, '102');
+        $this->product('BRAKE PADS FRONT', '3', '04465-52180', '103');
+        $this->product('SHOCK ABSORBER FRONT', '4', null, '104');
+        $this->product('FRONT BUMPER', '5', null, '105');
+        $this->product('FAN BELT', '6', null, '106');
+        $this->product('WHEEL BOLT', '7', null, '107');
+
+        $this->assertSame(['HEAD LAMP ASSY LH'], $this->search('headlight left'));       // synonym + LH
+        $this->assertSame(['HEAD LAMP ASSY LH'], $this->search('head lights'));           // plural + split word
+        $this->assertSame(['TAIL LIGHT RH'], $this->search('taillamp'));
+        $this->assertSame(['BRAKE PADS FRONT'], $this->search('brak pad'));               // typo
+        $this->assertSame(['BRAKE PADS FRONT'], $this->search('break pads'));
+        $this->assertSame(['SHOCK ABSORBER FRONT'], $this->search('shocker'));
+        $this->assertSame(['FRONT BUMPER'], $this->search('bumbper'));
+        $this->assertSame(['FAN BELT'], $this->search('belt'));                           // no "bolt" when "belt" matches
+        $this->assertSame(['FRONT BUMPER'], $this->search('bumper for car'));             // unknown words ignored
+        $this->assertSame(['BRAKE PADS FRONT'], $this->search('04465 52180'));            // code typed with a space
+        $this->assertSame([], $this->search('zzzzqq'));
+    }
+
+    public function test_search_index_follows_renames_immediately(): void
+    {
+        $p = $this->product('OIL FILTER', '1', null, '201');
+        $this->assertSame(['OIL FILTER'], $this->search('oil'));
+        $p->update(['name' => 'FUEL FILTER']);
+        $this->assertSame([], $this->search('oil'));
+        $this->assertSame(['FUEL FILTER'], $this->search('fuel'));
+    }
+
+    public function test_search_keeps_other_filters_and_paginates_in_relevance_order(): void
+    {
+        foreach (range(1, 5) as $n) {
+            $this->product("BRAKE PAD {$n}", (string) $n, null, (string) (300 + $n));
+        }
+        $this->product('PAD', '9', null, '399');
+
+        $page = $this->getJson('/api/products?search=pad&per_page=2&page=1')->assertOk();
+        $page->assertJsonPath('total', 6)->assertJsonPath('last_page', 3)->assertJsonPath('data.0.name', 'PAD');
+        $this->assertCount(2, $page->json('data'));
+        $this->assertSame(['BRAKE PAD 4', 'BRAKE PAD 5'], collect($this->getJson('/api/products?search=pad&per_page=2&page=3')->json('data'))->pluck('name')->all());
+    }
 }

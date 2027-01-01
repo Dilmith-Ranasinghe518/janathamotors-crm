@@ -37,6 +37,12 @@ class AppServiceProvider extends ServiceProvider
             });
         }
 
+        // Product search keeps an index of the catalogue: rebuild it when anything it searches changes.
+        foreach ([\App\Models\Product::class, \App\Models\Brand::class, \App\Models\Category::class, \App\Models\VehicleBrand::class, \App\Models\VehicleModel::class, \App\Models\Store::class] as $model) {
+            $model::saved(fn () => \App\Support\ProductSearch::flush());
+            $model::deleted(fn () => \App\Support\ProductSearch::flush());
+        }
+
         \Illuminate\Support\Facades\Gate::before(function ($user, $ability) {
             return $user->hasRole('Admin') ? true : null;
         });
