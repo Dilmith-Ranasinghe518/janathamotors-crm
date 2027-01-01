@@ -176,7 +176,7 @@ export function WhatsAppSendModal({ invoice, onClose }) {
           {shareable
             ? 'Share PDF sends the bill file itself. Choose WhatsApp, then the customer.'
             : 'Opens WhatsApp (app or web) with the message ready. The customer taps the link to open the PDF.'}{' '}
-          Bill links work for 30 days and don&rsquo;t need a login.
+          Bill links work for {prepared?.link_days ?? 30} {prepared?.link_days === 1 ? 'day' : 'days'} and don&rsquo;t need a login.
         </p>
       </div>
     </Modal>

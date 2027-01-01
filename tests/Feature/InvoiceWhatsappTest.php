@@ -122,4 +122,34 @@ class InvoiceWhatsappTest extends TestCase
         $this->get('/api/shared-bill/ABCDEFGHJK', ['X-Bill-Proxy-Key' => ''])->assertNotFound();
         $this->assertFalse(InvoiceController::shortLinksEnabled());
     }
+
+    public function test_link_validity_comes_from_settings(): void
+    {
+        config(['bill_links.base_url' => 'https://www.janathamotors.com/b', 'bill_links.proxy_key' => 'k']);
+        $this->artisan('db:seed', ['--class' => 'RolePermissionSeeder']);
+        $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Admin')));
+        $id = $this->invoice();
+
+        $this->putJson('/api/settings', ['bill_link_days' => 0])->assertUnprocessable();
+        $this->putJson('/api/settings', ['bill_link_days' => 400])->assertUnprocessable();
+        $this->putJson('/api/settings', ['bill_link_days' => 7])->assertOk();
+        $this->assertSame('7', (string) $this->getJson('/api/settings')->json('bill_link_days'));
+
+        $res = $this->postJson("/api/invoices/{$id}/whatsapp")->assertOk()->json();
+        $this->assertSame(7, $res['link_days']);
+        $this->assertStringContainsString('(This link works for 7 days.)', $res['message']);
+        $code = basename($res['url']);
+        $open = fn () => $this->get("/api/shared-bill/{$code}", ['X-Bill-Proxy-Key' => 'k']);
+
+        $this->travel(6)->days();
+        $open()->assertOk();
+        $this->travel(2)->days();
+        $open()->assertNotFound();
+
+        // 1 day reads naturally; an empty setting goes back to 30.
+        $this->putJson('/api/settings', ['bill_link_days' => 1])->assertOk();
+        $this->assertStringContainsString('(This link works for 1 day.)', $this->postJson("/api/invoices/{$id}/whatsapp")->json('message'));
+        $this->putJson('/api/settings', ['bill_link_days' => null])->assertOk();
+        $this->assertSame(30, $this->postJson("/api/invoices/{$id}/whatsapp")->json('link_days'));
+    }
 }

@@ -180,6 +180,21 @@ function CompanySettingsForm() {
             Staff without the “apply discount over limit” permission (e.g. Cashiers) can’t give more than this off a bill. Leave empty for no limit.
           </p>
         </div>
+        <div>
+          <Input
+            label="Bill link validity (days)"
+            type="number"
+            step="1"
+            min="1"
+            max="365"
+            placeholder="30"
+            value={form.bill_link_days ?? ''}
+            onChange={field('bill_link_days')}
+          />
+          <p className="mt-1 text-[11px] text-[var(--muted)]">
+            How long the invoice link sent on WhatsApp keeps working (1–365 days). Applies to links sent from now on; sending again renews a link. Leave empty for 30.
+          </p>
+        </div>
 
         <p className="md:col-span-2 mt-2 text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Delivery note</p>
         <Input

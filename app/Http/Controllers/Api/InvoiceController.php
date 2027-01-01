@@ -616,7 +616,16 @@ class InvoiceController extends Controller
     }
 
     /** How long a bill link sent to a customer on WhatsApp keeps working. */
+    /** How long a bill link sent to a customer works, unless Settings says otherwise. */
     public const SHARE_LINK_DAYS = 30;
+
+    /** Days a newly sent bill link works: the "Bill link validity" setting (1–365), else 30. */
+    public static function shareLinkDays(): int
+    {
+        $days = (int) Setting::get('bill_link_days');
+
+        return $days >= 1 && $days <= 365 ? $days : self::SHARE_LINK_DAYS;
+    }
 
     /**
      * Everything needed to send the bill on WhatsApp: the customer's number in international form
@@ -635,12 +644,13 @@ class InvoiceController extends Controller
         $name = $invoice->customer_name ?: ($invoice->customer?->name ?: $order?->customer_name);
         $isVat = ($data['type'] ?? 'normal') === 'vat' && filled($invoice->customer_tin ?: $invoice->customer?->tin);
 
+        $days = self::shareLinkDays();
         // On the public website when it is set up (the CRM's address stays private), else on the CRM.
         $url = self::shortLinksEnabled()
-            ? \App\Models\InvoiceShareLink::forInvoice($invoice, $isVat ? 'vat' : 'normal', self::SHARE_LINK_DAYS)->url()
+            ? \App\Models\InvoiceShareLink::forInvoice($invoice, $isVat ? 'vat' : 'normal', $days)->url()
             : url(\Illuminate\Support\Facades\URL::temporarySignedRoute(
                 'invoices.shared-pdf',
-                now()->addDays(self::SHARE_LINK_DAYS),
+                now()->addDays($days),
                 ['id' => $invoice->id, 'type' => $isVat ? 'vat' : null],
                 absolute: false,
             ));
@@ -655,7 +665,7 @@ class InvoiceController extends Controller
             '',
             $url,
             '',
-            '(This link works for '.self::SHARE_LINK_DAYS.' days.)',
+            '(This link works for '.$days.' '.($days === 1 ? 'day' : 'days').'.)',
         ];
 
         return response()->json([
@@ -665,6 +675,7 @@ class InvoiceController extends Controller
             'url' => $url,
             'file_name' => $this->billFileName($invoice, $isVat),
             'type' => $isVat ? 'vat' : 'normal',
+            'link_days' => $days,
         ]);
     }
 
