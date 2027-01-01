@@ -37,8 +37,16 @@ PHP_BIN="${PHP_BIN:-php}"
 COMPOSER_BIN="${COMPOSER_BIN:-composer}"
 
 # Site shows "back soon" while updating; always brought back up, even if a step fails.
+# Laravel's cached package/config lists can name packages that are no longer installed
+# (e.g. dev-only ones after a plain `composer install`), which stops artisan from starting.
+# They are rebuilt below.
+rm -f bootstrap/cache/packages.php bootstrap/cache/services.php bootstrap/cache/config.php \
+      bootstrap/cache/events.php bootstrap/cache/routes-v7.php
+
 $PHP_BIN artisan down --retry=15 2>/dev/null || true
-trap '$PHP_BIN artisan up >/dev/null 2>&1 || true' EXIT
+# Always bring the site back up, even if a step fails (deleting the flag file works even
+# when artisan itself can't start).
+trap '$PHP_BIN artisan up >/dev/null 2>&1 || rm -f storage/framework/down' EXIT
 
 echo "Step 1: Installing Composer dependencies (no-dev, optimized)..."
 # Hostinger disables proc_open, which Composer needs to run Laravel's post-install scripts,
