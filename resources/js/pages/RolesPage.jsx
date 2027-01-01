@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, apiErrorMessage } from '../lib/api'
 import { Button, Card, EmptyState, Input, Modal, PageHeader } from '../components/ui'
+import { alertDialog, confirmDialog } from '../lib/dialog'
 
 export function RolesPage() {
   const queryClient = useQueryClient()
@@ -27,7 +28,7 @@ export function RolesPage() {
   const deleteMutation = useMutation({
     mutationFn: (id) => api.delete(`/roles/${id}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['roles'] }),
-    onError: (err) => window.alert(apiErrorMessage(err, 'Could not delete role.')),
+    onError: (err) => alertDialog(apiErrorMessage(err, 'Could not delete the role.')),
   })
 
   function openCreate() {
@@ -69,7 +70,7 @@ export function RolesPage() {
                   <button onClick={() => openEdit(role)} className="mr-3 text-xs font-semibold text-[var(--accent-2)] hover:underline">Edit</button>
                   {role.name !== 'Admin' && (
                     <button
-                      onClick={() => window.confirm(`Delete role ${role.name}?`) && deleteMutation.mutate(role.id)}
+                      onClick={async () => (await confirmDialog({ title: `Delete the ${role.name} role?`, message: 'Users with only this role lose its permissions.', confirmLabel: 'Delete role', danger: true })) && deleteMutation.mutate(role.id)}
                       className="text-xs font-semibold text-[var(--critical)] hover:underline"
                     >
                       Delete

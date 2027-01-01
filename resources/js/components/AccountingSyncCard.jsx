@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, apiErrorMessage } from '../lib/api'
 import { Button, Card } from './ui'
+import { confirmDialog } from '../lib/dialog'
 
 /** Settings: state of the invoice sync to the separate accounting system. */
 export function AccountingSyncCard() {
@@ -40,7 +41,7 @@ export function AccountingSyncCard() {
             <Button
               variant="secondary"
               disabled={action.isPending}
-              onClick={() => window.confirm(`Send all ${s.invoices} invoices to the accounting system? Ones it already has are skipped.`) && action.mutate('sync')}
+              onClick={async () => (await confirmDialog({ title: `Send all ${s.invoices} invoices?`, message: 'They go to the accounting system. Ones it already has are skipped.', confirmLabel: 'Send all' })) && action.mutate('sync')}
             >
               {action.isPending ? 'Working…' : 'Send all existing invoices'}
             </Button>

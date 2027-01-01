@@ -12,6 +12,7 @@ import { WhatsAppSendButton, WhatsAppSendModal } from '../components/WhatsAppSen
 import { printInvoicePdf } from '../lib/printPdf'
 import { DeliveryNoteModal } from '../components/DeliveryNoteModal'
 import { Pagination } from '../components/Pagination'
+import { alertDialog, confirmDialog } from '../lib/dialog'
 
 /** A delivery note needs the customer's name plus an address or phone number. */
 const emptyFilters = { status: '', type: '', store_id: '', from: '', to: '', starred: '' }
@@ -175,7 +176,7 @@ export function InvoicesPage() {
     onError: (err, _vars, ctx) => {
       if (ctx?.previous) queryClient.setQueryData(ctx.key, ctx.previous)
       setRemarkError(apiErrorMessage(err, 'Could not save.'))
-      if (!remarkFor) alert(apiErrorMessage(err, 'Could not save the star.'))
+      if (!remarkFor) alertDialog(apiErrorMessage(err, 'Could not save the star.'))
     },
     onSuccess: () => setRemarkFor(null),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['invoices'] }),
@@ -196,7 +197,7 @@ export function InvoicesPage() {
   const deleteMutation = useMutation({
     mutationFn: (id) => api.delete(`/invoices/${id}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['invoices'] }),
-    onError: (err) => alert(apiErrorMessage(err, 'Could not delete the invoice.')),
+    onError: (err) => alertDialog(apiErrorMessage(err, 'Could not delete the invoice.')),
   })
 
   const invoices = invoicesQuery.data?.data ?? []
@@ -223,20 +224,20 @@ export function InvoicesPage() {
       const suffix = type === 'vat' ? '-VAT' : type === 'delivery' ? '-delivery-note' : ''
       await printInvoicePdf(inv.id, type, `${inv.invoice_no}${suffix}.pdf`.replace(/[\\/]/g, '-'))
     } catch {
-      window.alert('Could not prepare the bill for printing. Please try again.')
+      alertDialog('Could not prepare the bill for printing. Please try again.')
     } finally {
       setDownloadingId(null)
     }
   }
 
-  function handleDelete(inv) {
-    if (window.confirm(`Permanently delete ${inv.invoice_no}? This cannot be undone.\n\nIts stock is put back, its payments are removed and any unpaid balance comes off the customer's account.`)) {
+  async function handleDelete(inv) {
+    if (await confirmDialog({ title: `Delete ${inv.invoice_no} permanently?`, message: "Its stock is put back, its payments are removed and any unpaid balance comes off the customer's account. This cannot be undone.", confirmLabel: 'Delete invoice', danger: true })) {
       deleteMutation.mutate(inv.id)
     }
   }
 
-  function handleVoid(inv) {
-    if (window.confirm(`Are you sure you want to void invoice ${inv.invoice_no}? Stock will be restored.`)) {
+  async function handleVoid(inv) {
+    if (await confirmDialog({ title: `Void ${inv.invoice_no}?`, message: 'The invoice is cancelled and its stock is put back. It stays in the list as Cancelled.', confirmLabel: 'Void invoice', danger: true })) {
       voidMutation.mutate(inv.id)
     }
   }

@@ -10,6 +10,7 @@ import { ProductSelect } from '../components/ProductSelect'
 import { codeFromQr } from '../lib/qr'
 import { exactCodeMatches } from '../lib/productSearch'
 import { useAllProducts } from '../lib/useAllProducts'
+import { alertDialog } from '../lib/dialog'
 
 const blankLine = { product_id: '', quantity: 1, notes: '' }
 
@@ -114,7 +115,7 @@ export function StockTransfersPage() {
       const url = URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }))
       window.open(url, '_blank')
     } catch (error) {
-      window.alert(apiErrorMessage(error, 'Could not create the PO.'))
+      alertDialog(apiErrorMessage(error, 'Could not create the PO.'))
     } finally {
       setPoLoadingId(null)
     }

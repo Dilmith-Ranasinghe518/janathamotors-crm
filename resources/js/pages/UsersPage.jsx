@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, apiErrorMessage } from '../lib/api'
 import { Button, Card, EmptyState, Input, Modal, PageHeader, Select } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
+import { alertDialog, confirmDialog } from '../lib/dialog'
 
 const emptyForm = { name: '', username: '', email: '', password: '', role: '', is_active: true }
 
@@ -30,7 +31,7 @@ export function UsersPage() {
   const deleteMutation = useMutation({
     mutationFn: (id) => api.delete(`/users/${id}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
-    onError: (err) => window.alert(apiErrorMessage(err, 'Could not delete user.')),
+    onError: (err) => alertDialog(apiErrorMessage(err, 'Could not delete the user.')),
   })
 
   function openCreate() {
@@ -85,7 +86,7 @@ export function UsersPage() {
                     <button onClick={() => openEdit(u)} className="mr-3 text-xs font-semibold text-[var(--accent-2)] hover:underline">Edit</button>
                     {u.id !== me?.id && (
                       <button
-                        onClick={() => window.confirm(`Delete ${u.name}?`) && deleteMutation.mutate(u.id)}
+                        onClick={async () => (await confirmDialog({ title: `Delete ${u.name}?`, message: 'They can no longer sign in. Their past work stays in the records.', confirmLabel: 'Delete user', danger: true })) && deleteMutation.mutate(u.id)}
                         className="text-xs font-semibold text-[var(--critical)] hover:underline"
                       >
                         Delete

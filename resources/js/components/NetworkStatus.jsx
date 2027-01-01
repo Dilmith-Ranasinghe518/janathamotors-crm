@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { CloudOff, RefreshCw, Wifi, WifiOff } from 'lucide-react'
 import { useNetwork } from '../context/NetworkContext'
 import { Button, Modal } from './ui'
+import { confirmDialog } from '../lib/dialog'
 
 const money = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -147,7 +148,7 @@ function NetworkPanel({ onClose }) {
                       <span>Upload failed: {bill.error}</span>
                       <button
                         type="button"
-                        onClick={() => window.confirm('Discard this saved bill? It will not be uploaded.') && discardBill(bill.clientRef)}
+                        onClick={async () => (await confirmDialog({ title: 'Discard this saved bill?', message: 'It is removed from this device and will not be uploaded.', confirmLabel: 'Discard bill', danger: true })) && discardBill(bill.clientRef)}
                         className="shrink-0 font-bold underline"
                       >
                         Discard

@@ -6,6 +6,7 @@ import { api, apiErrorMessage } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { PartsFinder } from '../components/PartsFinder'
 import { Button, Card, EmptyState, PageHeader } from '../components/ui'
+import { alertDialog } from '../lib/dialog'
 
 /** Big tap target for the main staff tasks. */
 function ActionTile({ icon: Icon, title, text, onClick, to }) {
@@ -51,7 +52,7 @@ export function StaffDashboardPage() {
       const response = await api.get(`/stock-transfers/${transfer.id}/po`, { responseType: 'blob' })
       window.open(URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' })), '_blank')
     } catch (error) {
-      window.alert(apiErrorMessage(error, 'Could not create the PO.'))
+      alertDialog(apiErrorMessage(error, 'Could not create the PO.'))
     } finally {
       setPoLoadingId(null)
     }

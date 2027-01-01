@@ -26,6 +26,7 @@ import { useAuth } from '../context/AuthContext'
 import { ProductQrModal, ProductQrThumb, printQrSheet } from '../components/ProductQr'
 import { codeFromQr } from '../lib/qr'
 import { FlushInventoryModal } from '../components/FlushInventoryModal'
+import { alertDialog, confirmDialog } from '../lib/dialog'
 
 function formatDate(value) {
   return value ? new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'
@@ -264,7 +265,7 @@ export function ProductsPage() {
   async function handlePrintQrSheet() {
     const win = window.open('', '_blank')
     if (!win) {
-      alert('Please allow pop-ups for this site to print the QR sheet.')
+      alertDialog('Allow pop-ups for this site in the browser, then try again.', { title: 'Pop-ups are blocked', tone: 'info' })
       return
     }
     win.document.write('<p style="font-family:sans-serif;padding:24px">Preparing QR labels…</p>')
@@ -294,13 +295,13 @@ export function ProductsPage() {
 
       if (all.length === 0) {
         win.close()
-        alert('No products match the current filters.')
+        alertDialog('Change or clear the filters, then print again.', { title: 'No products match the filters', tone: 'info' })
         return
       }
       printQrSheet(all, win)
     } catch (err) {
       win.close()
-      alert(apiErrorMessage(err, 'Could not load products for the QR sheet.'))
+      alertDialog(apiErrorMessage(err, 'Could not load products for the QR sheet.'))
     } finally {
       setIsPrintingQr(false)
     }
@@ -652,7 +653,7 @@ export function ProductsPage() {
                             Edit
                           </button>
                           <button
-                            onClick={() => window.confirm(`Delete ${p.name}?`) && deleteMutation.mutate(p.id)}
+                            onClick={async () => (await confirmDialog({ title: `Delete ${p.name}?`, message: 'The product is removed from the inventory.', confirmLabel: 'Delete product', danger: true })) && deleteMutation.mutate(p.id)}
                             className="text-[var(--critical)] hover:underline"
                           >
                             Delete

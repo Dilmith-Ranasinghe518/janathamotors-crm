@@ -27,6 +27,7 @@ import { ShipmentsPage } from './pages/ShipmentsPage'
 import { WhatsappOrdersPage } from './pages/WhatsappOrdersPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { ActivityLogPage } from './pages/ActivityLogPage'
+import { DialogHost } from './components/DialogHost'
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
@@ -153,6 +154,7 @@ export default function App() {
           </BrowserRouter>
           </NetworkProvider>
         </AuthProvider>
+        <DialogHost />
       </ThemeProvider>
     </QueryClientProvider>
   )

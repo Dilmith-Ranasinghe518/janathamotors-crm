@@ -10,6 +10,7 @@ import { printWritten } from '../lib/printWindow'
 import { useAuth } from '../context/AuthContext'
 import { Button, Card, EmptyState, Input, Modal, PageHeader, Select } from '../components/ui'
 import { QrScanBar } from '../components/QrScanner'
+import { confirmDialog } from '../lib/dialog'
 
 /** The label links straight to this page, so a phone's own camera app opens the right item. */
 export function stockInLink(code) {
@@ -371,7 +372,7 @@ function ItemsTab() {
   }
 
   async function remove(item) {
-    if (!window.confirm(`Remove ${item.name}? If it has stock-ins it is switched off instead, so its history stays.`)) return
+    if (!(await confirmDialog({ title: `Remove ${item.name}?`, message: 'If it already has stock-ins it is switched off instead, so its history stays.', confirmLabel: 'Remove', danger: true }))) return
     try {
       const { data } = await api.delete(`/stock-in/items/${item.id}`)
       setNote(data?.message || `${item.name} removed.`)

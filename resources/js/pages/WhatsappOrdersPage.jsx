@@ -4,6 +4,7 @@ import clsx from 'clsx'
 import { Bike, Bus, MessageCircle, Plus, Search, Truck, X } from 'lucide-react'
 import { api, apiErrorMessage } from '../lib/api'
 import { Button, Card, EmptyState, Input, Modal, PageHeader, Select } from '../components/ui'
+import { alertDialog, confirmDialog } from '../lib/dialog'
 
 const PARTNERS = [
   { value: 'pickme', label: 'PickMe', ride: true },
@@ -103,7 +104,7 @@ export function WhatsappOrdersPage() {
   const statusMutation = useMutation({
     mutationFn: ({ id, status }) => api.patch(`/whatsapp-orders/${id}/status`, { status }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['whatsapp-orders'] }),
-    onError: (err) => alert(apiErrorMessage(err, 'Could not update the status.')),
+    onError: (err) => alertDialog(apiErrorMessage(err, 'Could not update the status.')),
   })
 
   const deleteMutation = useMutation({
@@ -313,7 +314,7 @@ export function WhatsappOrdersPage() {
                       <div className="flex items-center justify-end gap-3 text-xs font-semibold">
                         <button onClick={() => openEdit(o)} className="text-[var(--accent-2)] hover:underline">Edit</button>
                         <button
-                          onClick={() => confirm(`Delete order ${o.order_no}?`) && deleteMutation.mutate(o.id)}
+                          onClick={async () => (await confirmDialog({ title: `Delete order ${o.order_no}?`, confirmLabel: 'Delete order', danger: true })) && deleteMutation.mutate(o.id)}
                           className="text-[var(--critical)] hover:underline"
                         >
                           Delete

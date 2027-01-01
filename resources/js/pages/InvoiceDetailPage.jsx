@@ -10,6 +10,7 @@ import { ActionSheet } from '../components/ActionSheet'
 import { printInvoicePdf } from '../lib/printPdf'
 import { DeliveryNoteModal } from '../components/DeliveryNoteModal'
 import { PaymentEditModal, PaymentReferenceModal, needsReference, referenceLabel } from '../components/PaymentReferenceModal'
+import { alertDialog, confirmDialog } from '../lib/dialog'
 
 export function InvoiceDetailPage() {
   const { id } = useParams()
@@ -62,7 +63,7 @@ export function InvoiceDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['invoices'] })
       navigate('/invoices')
     },
-    onError: (err) => alert(apiErrorMessage(err, 'Could not delete the invoice.')),
+    onError: (err) => alertDialog(apiErrorMessage(err, 'Could not delete the invoice.')),
   })
 
   const [numberOpen, setNumberOpen] = useState(false)
@@ -97,13 +98,21 @@ export function InvoiceDetailPage() {
     }
   }
 
+  async function confirmVoid() {
+    if (await confirmDialog({ title: `Void ${invoice.invoice_no}?`, message: 'The invoice is cancelled and its stock is put back. It stays in the list as Cancelled.', confirmLabel: 'Void invoice', danger: true })) voidMutation.mutate()
+  }
+
+  async function confirmDelete() {
+    if (await confirmDialog({ title: `Delete ${invoice.invoice_no} permanently?`, message: "Its stock is put back, its payments are removed and any unpaid balance comes off the customer's account. This cannot be undone.", confirmLabel: 'Delete invoice', danger: true })) deleteMutation.mutate()
+  }
+
   async function printBill(type = 'normal') {
     setDownloading(`print-${type}`)
     try {
       const suffix = type === 'vat' ? '-VAT' : type === 'delivery' ? '-delivery-note' : ''
       await printInvoicePdf(id, type, `${invoice.invoice_no}${suffix}.pdf`.replace(/[\\/]/g, '-'))
     } catch {
-      window.alert('Could not prepare the bill for printing. Please try again.')
+      alertDialog('Could not prepare the bill for printing. Please try again.')
     } finally {
       setDownloading(null)
     }
@@ -183,7 +192,7 @@ export function InvoiceDetailPage() {
               <Button onClick={() => setPayOpen(true)}>Record payment</Button>
             )}
             {invoice.status !== 'cancelled' && can('void_invoice') && (
-              <Button variant="danger" onClick={() => window.confirm('Void this invoice and restore stock?') && voidMutation.mutate()}>
+              <Button variant="danger" onClick={confirmVoid}>
                 Void invoice
               </Button>
             )}
@@ -191,7 +200,7 @@ export function InvoiceDetailPage() {
               <Button
                 variant="danger"
                 disabled={deleteMutation.isPending}
-                onClick={() => window.confirm(`Permanently delete ${invoice.invoice_no}? This cannot be undone.\n\nIts stock is put back, its payments are removed and any unpaid balance comes off the customer's account.`) && deleteMutation.mutate()}
+                onClick={confirmDelete}
               >
                 {deleteMutation.isPending ? 'Deleting…' : 'Delete invoice'}
               </Button>
@@ -211,8 +220,8 @@ export function InvoiceDetailPage() {
             can('create_invoice') && { label: 'Delivery note', hint: 'Check or edit the details, then open or print', icon: Truck, onClick: () => setDeliveryOpen(true) },
             (invoice.customer_tin || invoice.customer?.tin) && { label: 'VAT bill', icon: FileDown, onClick: () => downloadPdf('vat') },
             (invoice.customer_tin || invoice.customer?.tin) && { label: 'Print VAT bill', icon: Printer, onClick: () => printBill('vat') },
-            invoice.status !== 'cancelled' && can('void_invoice') && { label: 'Void invoice', hint: 'Cancels it and restores stock', icon: Ban, danger: true, onClick: () => window.confirm('Void this invoice and restore stock?') && voidMutation.mutate() },
-            isAdmin && { label: 'Delete invoice', hint: 'Cannot be undone', icon: Trash2, danger: true, onClick: () => window.confirm(`Permanently delete ${invoice.invoice_no}? This cannot be undone.\n\nIts stock is put back, its payments are removed and any unpaid balance comes off the customer's account.`) && deleteMutation.mutate() },
+            invoice.status !== 'cancelled' && can('void_invoice') && { label: 'Void invoice', hint: 'Cancels it and restores stock', icon: Ban, danger: true, onClick: confirmVoid },
+            isAdmin && { label: 'Delete invoice', hint: 'Cannot be undone', icon: Trash2, danger: true, onClick: confirmDelete },
           ]}
         />
       )}

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, apiErrorMessage } from '../lib/api'
 import { Button, Card, EmptyState, Input, Modal, PageHeader, Select } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
+import { confirmDialog } from '../lib/dialog'
 
 export function BrandsPage() {
   const { can } = useAuth()
@@ -285,8 +286,8 @@ export function BrandsPage() {
                             Edit
                           </button>
                           <button
-                            onClick={() =>
-                              window.confirm(`Delete category "${c.name}"?`) && deleteCategory.mutate(c.id)
+                            onClick={async () =>
+                              (await confirmDialog({ title: `Delete category “${c.name}”?`, confirmLabel: 'Delete', danger: true })) && deleteCategory.mutate(c.id)
                             }
                             className="text-xs font-semibold text-[var(--critical)] hover:underline"
                           >
@@ -332,8 +333,8 @@ export function BrandsPage() {
                             Edit
                           </button>
                           <button
-                            onClick={() =>
-                              window.confirm(`Delete part brand "${b.name}"?`) && deletePartBrand.mutate(b.id)
+                            onClick={async () =>
+                              (await confirmDialog({ title: `Delete part brand “${b.name}”?`, confirmLabel: 'Delete', danger: true })) && deletePartBrand.mutate(b.id)
                             }
                             className="text-xs font-semibold text-[var(--critical)] hover:underline"
                           >
@@ -381,8 +382,8 @@ export function BrandsPage() {
                             Edit
                           </button>
                           <button
-                            onClick={() =>
-                              window.confirm(`Delete vehicle brand "${vb.name}" and all associated models?`) &&
+                            onClick={async () =>
+                              (await confirmDialog({ title: `Delete vehicle brand “${vb.name}”?`, message: 'All of its vehicle models are deleted too.', confirmLabel: 'Delete brand and models', danger: true })) &&
                               deleteVehicleBrand.mutate(vb.id)
                             }
                             className="text-xs font-semibold text-[var(--critical)] hover:underline"
@@ -431,8 +432,8 @@ export function BrandsPage() {
                             Edit
                           </button>
                           <button
-                            onClick={() =>
-                              window.confirm(`Delete vehicle model "${vm.name}"?`) && deleteVehicleModel.mutate(vm.id)
+                            onClick={async () =>
+                              (await confirmDialog({ title: `Delete vehicle model “${vm.name}”?`, confirmLabel: 'Delete', danger: true })) && deleteVehicleModel.mutate(vm.id)
                             }
                             className="text-xs font-semibold text-[var(--critical)] hover:underline"
                           >

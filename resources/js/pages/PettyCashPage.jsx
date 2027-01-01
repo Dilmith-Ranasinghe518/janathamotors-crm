@@ -26,6 +26,7 @@ import {
 import { api, apiErrorMessage } from '../lib/api'
 import { Button, Card, EmptyState, Input, Modal, PageHeader, Select } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
+import { alertDialog, confirmDialog } from '../lib/dialog'
 
 const CATEGORIES = [
   'Office & Stationery',
@@ -259,14 +260,14 @@ export function PettyCashPage() {
       const url = URL.createObjectURL(file)
       window.open(url, '_blank')
     } catch {
-      alert('Could not generate voucher PDF.')
+      alertDialog('Could not create the voucher PDF. Please try again.')
     } finally {
       setPdfLoadingId(null)
     }
   }
 
-  function handleDelete(voucher) {
-    if (window.confirm(`Delete petty cash request ${voucher.voucher_no}?`)) {
+  async function handleDelete(voucher) {
+    if (await confirmDialog({ title: `Delete ${voucher.voucher_no}?`, message: 'This petty cash request is removed.', confirmLabel: 'Delete', danger: true })) {
       deleteMutation.mutate(voucher.id)
     }
   }

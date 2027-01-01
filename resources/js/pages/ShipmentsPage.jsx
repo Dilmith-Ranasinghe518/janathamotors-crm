@@ -4,6 +4,7 @@ import clsx from 'clsx'
 import { CalendarClock, Hash, MapPin, Package, Plus, Search, Ship, Truck } from 'lucide-react'
 import { api, apiErrorMessage } from '../lib/api'
 import { Button, Input, Modal, PageHeader, Select } from '../components/ui'
+import { alertDialog, confirmDialog } from '../lib/dialog'
 
 const COLUMNS = [
   { status: 'ordered', label: 'Ordered', dot: 'bg-[var(--muted)]' },
@@ -104,7 +105,7 @@ export function ShipmentsPage() {
     },
     onError: (err, _vars, context) => {
       queryClient.setQueryData(queryKey, context.previous)
-      alert(apiErrorMessage(err, 'Could not move the shipment.'))
+      alertDialog(apiErrorMessage(err, 'Could not move the shipment.'))
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['shipments'] }),
   })
@@ -320,7 +321,7 @@ export function ShipmentsPage() {
                     variant="ghost"
                     className="text-[var(--critical)]"
                     disabled={deleteMutation.isPending}
-                    onClick={() => confirm(`Delete shipment ${editing.shipment_no}?`) && deleteMutation.mutate(editing.id)}
+                    onClick={async () => (await confirmDialog({ title: `Delete shipment ${editing.shipment_no}?`, confirmLabel: 'Delete shipment', danger: true })) && deleteMutation.mutate(editing.id)}
                   >
                     Delete
                   </Button>
