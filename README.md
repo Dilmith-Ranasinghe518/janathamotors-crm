@@ -1,20 +1,33 @@
 # Janatha Motors — Invoice & Inventory Management System
 
 A spare-parts shop management system: inventory, customers, invoicing, and
-role-based admin, built as a React (Vite) frontend talking to a Laravel API
-over a token-based JSON API. See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)
+role-based admin: one Laravel app with a React (Vite) front end in
+`resources/js`, talking to its own token-based JSON API. See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)
 (or the styled [DEVELOPMENT_PLAN.html](DEVELOPMENT_PLAN.html)) for the full
 architecture, data model, and deployment plan this scaffold follows.
 
 ## Stack
 
-- **Frontend** — `frontend/`: React 18 + Vite, Tailwind CSS v4, TanStack
-  Query, React Router, Recharts. Light/dark theme via a `dark` class on
-  `<html>`, toggle persisted to `localStorage`, defaults to OS preference.
-- **Backend** — `backend/`: Laravel 13 (PHP 8.3+), MySQL, Sanctum (bearer
-  token auth — not cookie/SPA mode, since frontend and API are deployed to
-  different origins), `spatie/laravel-permission` for roles/permissions,
-  `barryvdh/laravel-dompdf` for invoice PDFs.
+- **Laravel 13** (PHP 8.3+), MySQL, Sanctum (bearer-token auth),
+  `spatie/laravel-permission` for roles/permissions, `barryvdh/laravel-dompdf`
+  for invoice PDFs.
+- **React 19** + Vite (through `laravel-vite-plugin`), Tailwind CSS v4,
+  TanStack Query, React Router, Recharts. Light/dark theme via a `dark` class
+  on `<html>`, saved in `localStorage`.
+
+## Folder structure
+
+Standard Laravel layout at the repository root:
+
+| Folder | What's in it |
+|---|---|
+| `app/`, `routes/`, `database/`, `config/`, `tests/` | The Laravel API |
+| `resources/js/` | The React app (entry: `main.jsx`, pages, components) |
+| `resources/css/app.css` | Tailwind and the theme colours |
+| `resources/views/app.blade.php` | The page that loads the React app (every non-API URL) |
+| `resources/views/invoices/` … | PDF templates (bills, delivery notes, transfers) |
+| `public/` | Web root: `index.php`, icons, `manifest.json`, `sw.js` (offline) |
+| `public/build/` | Built React files. **Committed**, because the live server doesn't run npm |
 
 ## Prerequisites
 
@@ -25,7 +38,7 @@ architecture, data model, and deployment plan this scaffold follows.
 > **If you also have Homebrew's MySQL installed alongside XAMPP**: the two
 > run as separate servers. On this machine, XAMPP's bundled MariaDB (the one
 > phpMyAdmin connects to) runs on **port 3307**, while a Homebrew MySQL
-> install occupies the default **port 3306**. `backend/.env` is set to
+> install occupies the default **port 3306**. `.env` is set to
 > `DB_PORT=3307` so the app's data is the same data you see in phpMyAdmin.
 > Run `lsof -iTCP:3307 -iTCP:3306 -sTCP:LISTEN` if tables ever "disappear" —
 > it usually means a command connected to the wrong instance.
@@ -38,15 +51,14 @@ architecture, data model, and deployment plan this scaffold follows.
 mysql -u root -e "CREATE DATABASE IF NOT EXISTS janatha_motors CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 ```
 
-### 2. Backend
+### 2. App
 
 ```bash
-cd backend
 composer install
+npm install
 cp .env.example .env   # already present locally; adjust DB_* if your MySQL differs
 php artisan key:generate
 php artisan migrate --seed
-php artisan serve --port=8000
 ```
 
 This seeds:
@@ -56,16 +68,17 @@ This seeds:
   password immediately in a real deployment
 - Default settings: company name, invoice prefix (`JM-INV-`), tax rate
 
-### 3. Frontend
+### 3. Run it
 
 ```bash
-cd frontend
-npm install
-cp .env.example .env   # already present locally; set VITE_API_URL if your API differs
-npm run dev
+php artisan serve --port=8000   # terminal 1
+npm run dev                     # terminal 2: hot-reloads the React app
 ```
 
-Open http://localhost:5173 and sign in with the admin credentials above.
+Open http://127.0.0.1:8000 and sign in with the admin credentials above.
+
+Before committing front-end changes, run `npm run build` so `public/build`
+holds the new files.
 
 ## What's implemented
 
@@ -86,18 +99,19 @@ Open http://localhost:5173 and sign in with the admin credentials above.
   settings
 - Light/dark theme, applied consistently across the app
 
-## Deploying
+## Deploying (Hostinger hPanel)
 
-Follow the phased plan in `DEVELOPMENT_PLAN.md`: Vercel for the frontend,
-Render for the Laravel API (with an external managed MySQL, since Render
-has no managed MySQL offering — only Postgres), then a later cutover to
-Hostinger. Key things the code already assumes so that cutover stays a
-non-event:
+The repository root goes in the site folder; the root `.htaccess` sends every
+request to `public/` and blocks the rest of the app. After pulling, run:
 
-- Auth is bearer-token (Sanctum), not cookies — works identically across
-  different domains/origins, no code change needed at cutover
-- `CORS_ALLOWED_ORIGINS` in the backend `.env` controls which frontend
-  origin(s) may call the API — set this to your Vercel URL(s) in production
-- PDF/image storage should move to `FILESYSTEM_DISK=s3` (Cloudflare R2 or
-  similar) once deployed to Render, since Render's disk isn't persistent
-  across deploys — see the `AWS_*` block in `backend/.env.example`
+```bash
+bash deploy.sh
+```
+
+It installs Composer packages, runs migrations, links storage and rebuilds
+Laravel's caches. The scheduler cron is `* * * * * php /path/to/site/artisan schedule:run`.
+
+**Moving from the old `backend/` + `frontend/` layout (once):** `deploy.sh`
+moves the server's `backend/.env` and uploaded receipts to the new places.
+Update the cron path from `…/backend/artisan` to `…/artisan`. When the site
+works, delete the leftover `backend/` and `frontend/` folders.

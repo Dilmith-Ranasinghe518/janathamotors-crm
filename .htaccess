@@ -4,16 +4,16 @@
     # Prevent directory listing
     Options -Indexes
 
-    # Block direct access to sensitive root and backend files
-    RewriteRule ^(\.git|\.env|composer\.(json|lock)|package(-lock)?\.json|Dockerfile|render\.yaml) - [F,L]
-    RewriteRule ^backend/(\.env|app|bootstrap|config|database|storage|tests|vendor) - [F,L]
-    RewriteRule ^frontend/(src|node_modules|\.env) - [F,L]
+    # Only public/ may be reached from the web: block the rest of the Laravel app and any
+    # files left over from the old backend/ + frontend/ layout.
+    RewriteRule ^(\.git|\.env|\.htaccess|artisan|composer\.(json|lock)|package(-lock)?\.json|vite\.config\.js|phpunit\.xml|Dockerfile|render\.yaml|deploy\.sh) - [F,L]
+    RewriteRule ^(app|bootstrap|config|database|resources|routes|storage|tests|vendor|node_modules|backend|frontend)(/|$) - [F,L]
 
     # Ensure Authorization header is passed to PHP
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
     # Route all incoming requests to Laravel's public directory
-    RewriteCond %{REQUEST_URI} !^/backend/public/
-    RewriteRule ^(.*)$ backend/public/$1 [L]
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>

@@ -1,0 +1,23 @@
+{
+  "resources/js/assets/calcify-logo.png": {
+    "file": "assets/calcify-logo-CzwkHRl6.png",
+    "src": "resources/js/assets/calcify-logo.png"
+  },
+  "resources/js/assets/logo.webp": {
+    "file": "assets/logo-B0idQ6Jw.webp",
+    "src": "resources/js/assets/logo.webp"
+  },
+  "resources/js/main.jsx": {
+    "file": "assets/main-BlK8ZgCZ.js",
+    "name": "main",
+    "src": "resources/js/main.jsx",
+    "isEntry": true,
+    "css": [
+      "assets/main-n1YuShJU.css"
+    ],
+    "assets": [
+      "assets/logo-B0idQ6Jw.webp",
+      "assets/calcify-logo-CzwkHRl6.png"
+    ]
+  }
+}

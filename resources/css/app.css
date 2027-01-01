@@ -1,0 +1,140 @@
+@import "tailwindcss" source(none);
+@source "../js";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --paper: #f3f0e9;
+  --surface: #ffffff;
+  --ink: #1c1a17;
+  --muted: #6b6459;
+  --line: #ddd6c9;
+  --accent: #a8531f;
+  --accent-soft: #f0ddc9;
+  --accent-2: #35566b;
+  --success: #3f7d4f;
+  --success-soft: #e1efe3;
+  --warning: #9c6a1f;
+  --warning-soft: #f7ecd8;
+  --critical: #b23b3b;
+  --critical-soft: #f8e2e2;
+}
+
+.dark {
+  --paper: #181614;
+  --surface: #221f1c;
+  --ink: #ece7dd;
+  --muted: #a89f90;
+  --line: #3a352d;
+  --accent: #dd9257;
+  --accent-soft: #3a2c1e;
+  --accent-2: #7aa5bc;
+  --success: #74c285;
+  --success-soft: #1e2f22;
+  --warning: #dcab55;
+  --warning-soft: #332a18;
+  --critical: #e08585;
+  --critical-soft: #34201f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 999px;
+}
+
+/* ---------- Phones & installed app ---------- */
+
+/* Installed app: keep the header and content clear of the notch / home bar. */
+@media (display-mode: standalone) {
+  header.sticky {
+    padding-top: calc(0.875rem + env(safe-area-inset-top));
+  }
+  main {
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 639px) {
+  /* 16px text in fields stops iPhones zooming in when a field is tapped. */
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* Tables scroll sideways on phones: keep headings on one line and stop columns squashing. */
+  main table th {
+    white-space: nowrap;
+  }
+  main table td {
+    min-width: 6rem;
+  }
+  main table td:first-child,
+  main table th:first-child {
+    min-width: 0;
+  }
+
+  /* Smooth sideways scrolling for tables and the shipments board. */
+  main .overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+}
+
+/* Bottom sheets slide up on phones; dialogs fade in on larger screens. */
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+.sheet-in { animation: sheet-up .28s cubic-bezier(.2, .9, .3, 1); }
+@media (min-width: 640px) { .sheet-in { animation: dialog-in .18s ease-out; } }
+@media (prefers-reduced-motion: reduce) { .sheet-in { animation: none; } }
+
+/* Installed app (standalone): no rubber-band scroll on the page edges, no grey tap flash. */
+html { -webkit-tap-highlight-color: transparent; }
+@media (display-mode: standalone) { html, body { overscroll-behavior-y: none; } }
+
+/*
+ * Phones: a table with class "stack" becomes one card per row. Each cell shows its data-label on
+ * the left; "stack-title" is the card heading, "stack-actions" the buttons row, "stack-hide" is hidden.
+ */
+@media (max-width: 639px) {
+  table.stack thead { display: none; }
+  table.stack, table.stack tbody, table.stack tr { display: block; width: 100%; }
+  table.stack tr { display: flex; flex-direction: column; padding: 0.8rem 1rem; }
+  table.stack td { min-width: 0 !important; max-width: none !important; display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 0.2rem 0 !important; text-align: right; border: 0; }
+  table.stack td[data-label]::before { content: attr(data-label); flex-shrink: 0; color: var(--muted); font-size: 0.75rem; font-weight: 500; text-align: left; }
+  table.stack td.stack-title { order: -1; display: block; padding-bottom: 0.35rem !important; text-align: left; font-size: 0.95rem; font-weight: 600; }
+  table.stack td.stack-actions { justify-content: flex-end; flex-wrap: wrap; padding-top: 0.6rem !important; }
+  table.stack td.stack-hide, table.stack td.hidden { display: none; }
+  table.stack td.stack-block { display: block; text-align: left; }
+  table.stack td.stack-block::before { display: block; margin-bottom: 0.15rem; }
+  /* Text-link actions become proper tap targets */
+  table.stack td.stack-actions a, table.stack td.stack-actions > button { margin: 0 !important; border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.45rem 0.8rem; }
+  table.stack td.stack-actions { gap: 0.5rem; }
+}
