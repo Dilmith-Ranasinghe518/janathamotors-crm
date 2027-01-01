@@ -56,4 +56,16 @@ class InvoiceFlagTest extends TestCase
         $this->assertSame($outbox + 1, AccountingOutbox::count()); // only the edit
         $this->assertTrue(AuditLog::where('description', 'like', 'Changed star or remark of%')->exists());
     }
+
+    public function test_the_invoice_list_pages_with_a_chosen_size(): void
+    {
+        foreach (range(1, 5) as $n) {
+            $this->bill("Customer {$n}");
+        }
+        $page = $this->getJson('/api/invoices?per_page=2&page=3')->assertOk();
+        $this->assertSame([3, 2, 5, 1], [$page->json('last_page'), $page->json('per_page'), $page->json('total'), count($page->json('data'))]);
+        $this->assertStringContainsString('per_page=2', $page->json('next_page_url') ?? $page->json('prev_page_url'));
+        $this->assertSame(200, $this->getJson('/api/invoices?per_page=5000')->json('per_page'));
+        $this->assertSame(20, $this->getJson('/api/invoices')->json('per_page'));
+    }
 }

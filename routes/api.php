@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\Route;
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::get('/maintenance-status', [SettingController::class, 'publicStatus']);
 // Bill PDF for customers, from the signed link sent on WhatsApp (no sign-in; the signature is checked).
+Route::get('/shared-bill/{code}', [InvoiceController::class, 'proxiedPdf'])->where('code', \App\Models\InvoiceShareLink::CODE_PATTERN)->middleware('throttle:120,1');
 Route::get('/bill/{id}', [InvoiceController::class, 'sharedPdf'])->name('invoices.shared-pdf')->whereNumber('id')->middleware(['signed:relative', 'throttle:30,1']);
 
 Route::middleware(['auth:sanctum', 'active', 'maintenance', 'throttle:api'])->group(function () {

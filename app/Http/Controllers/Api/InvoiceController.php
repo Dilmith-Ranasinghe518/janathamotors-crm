@@ -49,7 +49,8 @@ class InvoiceController extends Controller
             })
             ->latest()
             ->latest('id')
-            ->paginate(20);
+            ->paginate(min(max($request->integer('per_page', 20), 1), 200))
+            ->withQueryString();
     }
 
     /**
@@ -634,12 +635,15 @@ class InvoiceController extends Controller
         $name = $invoice->customer_name ?: ($invoice->customer?->name ?: $order?->customer_name);
         $isVat = ($data['type'] ?? 'normal') === 'vat' && filled($invoice->customer_tin ?: $invoice->customer?->tin);
 
-        $url = url(\Illuminate\Support\Facades\URL::temporarySignedRoute(
-            'invoices.shared-pdf',
-            now()->addDays(self::SHARE_LINK_DAYS),
-            ['id' => $invoice->id, 'type' => $isVat ? 'vat' : null],
-            absolute: false,
-        ));
+        // On the public website when it is set up (the CRM's address stays private), else on the CRM.
+        $url = self::shortLinksEnabled()
+            ? \App\Models\InvoiceShareLink::forInvoice($invoice, $isVat ? 'vat' : 'normal', self::SHARE_LINK_DAYS)->url()
+            : url(\Illuminate\Support\Facades\URL::temporarySignedRoute(
+                'invoices.shared-pdf',
+                now()->addDays(self::SHARE_LINK_DAYS),
+                ['id' => $invoice->id, 'type' => $isVat ? 'vat' : null],
+                absolute: false,
+            ));
 
         $company = $this->companyDetails()['name'];
         $money = fn ($v) => 'LKR '.number_format((float) $v, 2);
@@ -677,6 +681,34 @@ class InvoiceController extends Controller
             return response('This invoice has been cancelled. Please contact us for details.', 410)->header('Content-Type', 'text/plain; charset=UTF-8');
         }
         [$pdf, $fileName] = $this->buildBill($invoice, $request->query('type') === 'vat');
+
+        return $pdf->stream($fileName)->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex');
+    }
+
+    public static function shortLinksEnabled(): bool
+    {
+        return filled(config('bill_links.base_url')) && filled(config('bill_links.proxy_key'));
+    }
+
+    /**
+     * The bill behind a short link, for the public website's bill-link script only: it must send
+     * the proxy key. Customers never call this; they open https://<website>/b/<code>.
+     */
+    public function proxiedPdf(Request $request, string $code)
+    {
+        $key = (string) config('bill_links.proxy_key');
+        if ($key === '' || ! hash_equals($key, (string) $request->header('X-Bill-Proxy-Key'))) {
+            abort(404);
+        }
+        $link = \App\Models\InvoiceShareLink::with('invoice')->where('code', strtoupper($code))->first();
+        if (! $link || ! $link->invoice || $link->expires_at->isPast()) {
+            return response('This link has expired or is not valid. Please contact us for a new one.', 404)->header('Content-Type', 'text/plain; charset=UTF-8');
+        }
+        if ($link->invoice->status === 'cancelled') {
+            return response('This invoice has been cancelled. Please contact us for details.', 410)->header('Content-Type', 'text/plain; charset=UTF-8');
+        }
+        $link->forceFill(['last_opened_at' => now(), 'open_count' => $link->open_count + 1])->saveQuietly();
+        [$pdf, $fileName] = $this->buildBill($link->invoice, $link->type === 'vat');
 
         return $pdf->stream($fileName)->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex');
     }

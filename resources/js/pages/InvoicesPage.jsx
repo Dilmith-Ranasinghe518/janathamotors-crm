@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, Eye, FileDown, Pencil, Star, StickyNote, Trash2, Truck, Plus, CreditCard, Search, X, ChevronLeft, ChevronRight, MoreHorizontal, SlidersHorizontal, MessageCircle, Printer } from 'lucide-react'
+import { Ban, Eye, FileDown, Pencil, Star, StickyNote, Trash2, Truck, Plus, CreditCard, Search, X, MoreHorizontal, SlidersHorizontal, MessageCircle, Printer } from 'lucide-react'
 import { api, apiErrorMessage } from '../lib/api'
 import { Button, Card, EmptyState, Input, Modal, PageHeader, Select, StatusBadge } from '../components/ui'
 import { ActionSheet } from '../components/ActionSheet'
@@ -11,6 +11,7 @@ import { useNetwork } from '../context/NetworkContext'
 import { WhatsAppSendButton, WhatsAppSendModal } from '../components/WhatsAppSend'
 import { printInvoicePdf } from '../lib/printPdf'
 import { DeliveryNoteModal } from '../components/DeliveryNoteModal'
+import { Pagination } from '../components/Pagination'
 
 /** A delivery note needs the customer's name plus an address or phone number. */
 const emptyFilters = { status: '', type: '', store_id: '', from: '', to: '', starred: '' }
@@ -90,6 +91,18 @@ export function InvoicesPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [filters, setFilters] = useState(emptyFilters)
   const [page, setPage] = useState(1)
+  // Rows per page is remembered on this device.
+  const [perPage, setPerPage] = useState(() => Number(localStorage.getItem('jms_invoices_per_page')) || 20)
+  const listTop = useRef(null)
+  function goToPage(p) {
+    setPage(p)
+    listTop.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+  function changePerPage(n) {
+    localStorage.setItem('jms_invoices_per_page', String(n))
+    setPerPage(n)
+    setPage(1)
+  }
   const [downloadingId, setDownloadingId] = useState(null)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [actionsFor, setActionsFor] = useState(null)
@@ -127,12 +140,13 @@ export function InvoicesPage() {
   const stores = storesQuery.data?.data ?? []
 
   const invoicesQuery = useQuery({
-    queryKey: ['invoices', debouncedSearch, filters, page],
+    queryKey: ['invoices', debouncedSearch, filters, page, perPage],
     queryFn: () =>
       api
         .get('/invoices', {
           params: {
             page,
+            per_page: perPage,
             search: debouncedSearch || undefined,
             status: filters.status || undefined,
             type: filters.type || undefined,
@@ -152,7 +166,7 @@ export function InvoicesPage() {
   const flagMutation = useMutation({
     mutationFn: ({ id, ...changes }) => api.patch(`/invoices/${id}/flag`, changes).then((r) => r.data),
     onMutate: async ({ id, ...changes }) => {
-      const key = ['invoices', debouncedSearch, filters, page]
+      const key = ['invoices', debouncedSearch, filters, page, perPage]
       await queryClient.cancelQueries({ queryKey: key })
       const previous = queryClient.getQueryData(key)
       queryClient.setQueryData(key, (old) => old && { ...old, data: old.data.map((inv) => (inv.id === id ? { ...inv, ...changes } : inv)) })
@@ -394,6 +408,7 @@ export function InvoicesPage() {
         </Modal>
       )}
 
+      <div ref={listTop} className="scroll-mt-24" aria-hidden="true" />
       <Card className="overflow-x-auto">
         {invoicesQuery.isLoading ? (
           <p className="p-6 text-sm text-[var(--muted)]">Loading invoices…</p>
@@ -560,35 +575,7 @@ export function InvoicesPage() {
           </>
         )}
         {meta && meta.total > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] px-4 py-3 text-xs text-[var(--muted)]">
-            <span>
-              Showing <strong className="text-[var(--ink)]">{meta.from}–{meta.to}</strong> of{' '}
-              <strong className="text-[var(--ink)]">{meta.total}</strong> {meta.total === 1 ? 'invoice' : 'invoices'}
-            </span>
-            {meta.last_page > 1 && (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => p - 1)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] px-2.5 py-1.5 font-semibold text-[var(--ink)] hover:bg-[var(--paper)] disabled:opacity-40"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" /> Prev
-                </button>
-                <span>
-                  Page {meta.current_page} of {meta.last_page}
-                </span>
-                <button
-                  type="button"
-                  disabled={page >= meta.last_page}
-                  onClick={() => setPage((p) => p + 1)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] px-2.5 py-1.5 font-semibold text-[var(--ink)] hover:bg-[var(--paper)] disabled:opacity-40"
-                >
-                  Next <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-          </div>
+          <Pagination noun={meta.total === 1 ? 'invoice' : 'invoices'} meta={meta} page={page} onPage={goToPage} perPage={perPage} onPerPage={changePerPage} sizes={[20, 50, 100, 200]} />
         )}
       </Card>
 

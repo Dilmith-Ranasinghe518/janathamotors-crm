@@ -82,4 +82,44 @@ class InvoiceWhatsappTest extends TestCase
         $this->assertNull(InvoiceController::whatsappNumber('12345'));
         $this->assertNull(InvoiceController::whatsappNumber(null));
     }
+
+    public function test_links_go_through_the_public_website_when_it_is_set_up(): void
+    {
+        config(['bill_links.base_url' => 'https://janathamotors.com/b', 'bill_links.proxy_key' => 'k3y-for-tests']);
+        $this->artisan('db:seed', ['--class' => 'RolePermissionSeeder']);
+        $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Admin')));
+        $id = $this->invoice(['customer_name' => 'Nimal']);
+
+        $res = $this->postJson("/api/invoices/{$id}/whatsapp")->assertOk()->json();
+        $this->assertMatchesRegularExpression('~^https://janathamotors\.com/b/[2-9A-HJKMNP-TV-Z]{10}$~', $res['url']);
+        $this->assertStringNotContainsString('crm', $res['message']);
+        $this->assertStringNotContainsString('localhost', $res['message']);
+        $code = basename($res['url']);
+
+        // Sending again reuses the code; the VAT bill gets its own.
+        $this->assertSame($res['url'], $this->postJson("/api/invoices/{$id}/whatsapp")->json('url'));
+
+        // Only the website's script, with the key, gets the PDF.
+        $this->app['auth']->forgetGuards();
+        $this->get("/api/shared-bill/{$code}")->assertNotFound();
+        $this->get("/api/shared-bill/{$code}", ['X-Bill-Proxy-Key' => 'wrong'])->assertNotFound();
+        $pdf = $this->get("/api/shared-bill/{$code}", ['X-Bill-Proxy-Key' => 'k3y-for-tests'])->assertOk();
+        $this->assertSame('application/pdf', $pdf->headers->get('Content-Type'));
+        $this->assertSame(1, \App\Models\InvoiceShareLink::where('code', $code)->value('open_count'));
+        $this->get('/api/shared-bill/ZZZZZZZZZZ', ['X-Bill-Proxy-Key' => 'k3y-for-tests'])->assertNotFound();
+
+        // Expired, then voided.
+        $this->travel(InvoiceController::SHARE_LINK_DAYS + 1)->days();
+        $this->get("/api/shared-bill/{$code}", ['X-Bill-Proxy-Key' => 'k3y-for-tests'])->assertNotFound();
+        $this->travelBack();
+        \App\Models\Invoice::whereKey($id)->update(['status' => 'cancelled']);
+        $this->get("/api/shared-bill/{$code}", ['X-Bill-Proxy-Key' => 'k3y-for-tests'])->assertStatus(410);
+    }
+
+    public function test_the_website_endpoint_is_closed_until_a_key_is_set(): void
+    {
+        config(['bill_links.base_url' => 'https://janathamotors.com/b', 'bill_links.proxy_key' => null]);
+        $this->get('/api/shared-bill/ABCDEFGHJK', ['X-Bill-Proxy-Key' => ''])->assertNotFound();
+        $this->assertFalse(InvoiceController::shortLinksEnabled());
+    }
 }
