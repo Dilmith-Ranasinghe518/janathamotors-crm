@@ -9,7 +9,7 @@ import { WhatsAppSendButton, WhatsAppSendModal } from '../components/WhatsAppSen
 import { ActionSheet } from '../components/ActionSheet'
 import { printInvoicePdf } from '../lib/printPdf'
 import { DeliveryNoteModal } from '../components/DeliveryNoteModal'
-import { PaymentReferenceModal, needsReference, referenceLabel } from '../components/PaymentReferenceModal'
+import { PaymentEditModal, PaymentReferenceModal, needsReference, referenceLabel } from '../components/PaymentReferenceModal'
 
 export function InvoiceDetailPage() {
   const { id } = useParams()
@@ -43,6 +43,17 @@ export function InvoiceDetailPage() {
       setAmount('')
     },
     onError: (err) => setError(apiErrorMessage(err, 'Could not record payment.')),
+  })
+
+  const [editingPayment, setEditingPayment] = useState(null)
+  const [editError, setEditError] = useState('')
+  const editPaymentMutation = useMutation({
+    mutationFn: (payload) => api.put(`/invoices/${id}/payments/${editingPayment.id}`, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['invoices', id] })
+      setEditingPayment(null)
+    },
+    onError: (err) => setEditError(apiErrorMessage(err, 'Could not save the payment.')),
   })
 
   const deleteMutation = useMutation({
@@ -100,6 +111,7 @@ export function InvoiceDetailPage() {
 
   if (isLoading) return <p className="text-sm text-[var(--muted)]">Loading…</p>
   if (!invoice) return <EmptyState message="Invoice not found." />
+  const canEditPayments = invoice.status !== 'cancelled' && can('create_invoice')
 
   return (
     <div>
@@ -345,6 +357,22 @@ export function InvoiceDetailPage() {
                     {referenceLabel(p) && <span className="block text-xs text-[var(--muted)]">{referenceLabel(p)}</span>}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">{Number(p.amount).toFixed(2)}</td>
+                  {canEditPayments && (
+                    <td className="w-12 py-2 pr-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditError('')
+                          setEditingPayment(p)
+                        }}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--paper)] hover:text-[var(--ink)]"
+                        aria-label={`Edit payment of ${Number(p.amount).toFixed(2)}`}
+                        title="Edit payment"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -386,6 +414,20 @@ export function InvoiceDetailPage() {
             </div>
           </form>
         </Modal>
+      )}
+
+      {editingPayment && (
+        <PaymentEditModal
+          payment={editingPayment}
+          maxAmount={Number(editingPayment.amount) + Number(invoice.due_amount)}
+          busy={editPaymentMutation.isPending}
+          error={editError}
+          onSave={(payload) => {
+            setEditError('')
+            editPaymentMutation.mutate(payload)
+          }}
+          onClose={() => setEditingPayment(null)}
+        />
       )}
 
       {referenceOpen && (

@@ -73,3 +73,81 @@ export function PaymentReferenceModal({ method, amount, initial, busy = false, e
     </Modal>
   )
 }
+
+const METHOD_LABELS = { cash: 'Cash', card: 'Card', bank_transfer: 'Bank transfer', cheque: 'Cheque', other: 'Other' }
+
+/**
+ * Correct a recorded payment: amount, method, and for a bank transfer or cheque its reference.
+ * maxAmount is the most this payment can be (its amount plus what is still due).
+ */
+export function PaymentEditModal({ payment, maxAmount, busy = false, error = '', onSave, onClose }) {
+  const [form, setForm] = useState({
+    amount: String(Number(payment.amount)),
+    method: payment.method,
+    reference_no: payment.reference_no || '',
+    bank_name: payment.bank_name || '',
+    cheque_date: String(payment.cheque_date || '').slice(0, 10),
+  })
+  const [missing, setMissing] = useState(false)
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
+  const withRef = needsReference(form.method)
+  const isCheque = form.method === 'cheque'
+
+  function submit(e) {
+    e.preventDefault()
+    if (withRef && !form.reference_no.trim()) {
+      setMissing(true)
+      return
+    }
+    onSave({
+      amount: Number(form.amount),
+      method: form.method,
+      reference_no: withRef ? form.reference_no.trim() : null,
+      bank_name: withRef ? form.bank_name.trim() || null : null,
+      cheque_date: isCheque ? form.cheque_date || null : null,
+    })
+  }
+
+  return (
+    <Modal title="Edit payment" onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <p className="text-sm text-[var(--muted)]">
+          Recorded {new Date(payment.paid_at).toLocaleString()}. The invoice's paid and due amounts follow any change to the amount.
+        </p>
+        <Input label="Amount" type="number" step="0.01" min="0.01" max={maxAmount} required value={form.amount} onChange={set('amount')} />
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="font-medium text-[var(--ink)]">Method</span>
+          <select
+            value={form.method}
+            onChange={set('method')}
+            className="w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-2 text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+          >
+            {Object.entries(METHOD_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        {withRef && (
+          <>
+            <Input
+              label={isCheque ? 'Cheque number' : 'Transfer reference number'}
+              inputMode={isCheque ? 'numeric' : undefined}
+              placeholder={isCheque ? 'e.g. 004512' : 'e.g. FT2701015523'}
+              value={form.reference_no}
+              onChange={(e) => {
+                setMissing(false)
+                set('reference_no')(e)
+              }}
+              error={missing ? 'Enter the reference number.' : undefined}
+            />
+            <Input label="Bank (optional)" placeholder="e.g. BOC, Commercial Bank" value={form.bank_name} onChange={set('bank_name')} />
+            {isCheque && <Input label="Cheque date (optional)" type="date" value={form.cheque_date} onChange={set('cheque_date')} />}
+          </>
+        )}
+        {error && <p className="text-sm text-[var(--critical)]">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}

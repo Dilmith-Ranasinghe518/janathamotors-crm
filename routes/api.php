@@ -89,6 +89,7 @@ Route::middleware(['auth:sanctum', 'active', 'maintenance', 'throttle:api'])->gr
     Route::get('/invoices/{invoice}/delivery-details', [InvoiceController::class, 'showDeliveryDetails'])->middleware('permission:create_invoice');
     Route::put('/invoices/{invoice}/delivery-details', [InvoiceController::class, 'updateDeliveryDetails'])->middleware('permission:create_invoice');
     Route::post('/invoices/{invoice}/payments', [PaymentController::class, 'store'])->middleware('permission:create_invoice');
+    Route::put('/invoices/{invoice}/payments/{payment}', [PaymentController::class, 'update'])->middleware('permission:create_invoice')->scopeBindings();
 
     // Petty Cash System
     Route::get('/petty-cash/summary', [PettyCashController::class, 'summary'])->middleware('permission:view_petty_cash');

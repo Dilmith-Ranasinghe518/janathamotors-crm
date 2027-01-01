@@ -90,4 +90,34 @@ class PaymentReferenceTest extends TestCase
         $payment = Payment::where('invoice_id', $id)->sole();
         $this->assertSame(['cheque', '990011'], [$payment->method, $payment->reference_no]);
     }
+
+    public function test_a_payment_can_be_corrected_and_the_invoice_follows(): void
+    {
+        $customer = \App\Models\Customer::create(['name' => 'Prabath', 'phone' => '0712342341']);
+        $id = $this->bill(['customer_id' => $customer->id, 'paid_amount' => 0])->json('id');
+        $this->postJson("/api/invoices/{$id}/payments", ['amount' => 3000, 'method' => 'cash'])->assertCreated();
+        $payment = Payment::where('invoice_id', $id)->sole();
+        $url = "/api/invoices/{$id}/payments/{$payment->id}";
+
+        // Changing it to a transfer needs the reference; more than the invoice total is refused.
+        $this->putJson($url, ['amount' => 3000, 'method' => 'bank_transfer'])->assertUnprocessable()->assertJsonValidationErrors('reference_no');
+        $this->putJson($url, ['amount' => 7600, 'method' => 'cash'])->assertUnprocessable()->assertJsonValidationErrors('amount');
+
+        $this->putJson($url, ['amount' => 7500, 'method' => 'bank_transfer', 'reference_no' => 'FT1', 'bank_name' => 'HNB'])
+            ->assertOk()->assertJsonPath('status', 'paid')->assertJsonPath('payments.0.reference_no', 'FT1');
+        $this->assertSame(0.0, (float) $customer->fresh()->current_due);
+
+        $this->putJson($url, ['amount' => 2500, 'method' => 'cash', 'reference_no' => 'FT1'])->assertOk()->assertJsonPath('status', 'partial');
+        $payment->refresh();
+        $this->assertSame(['cash', null, null], [$payment->method, $payment->reference_no, $payment->bank_name]);
+        $this->assertSame(['paid_amount' => 2500.0, 'due_amount' => 5000.0], array_map('floatval', \App\Models\Invoice::find($id)->only('paid_amount', 'due_amount')));
+        $this->assertSame(5000.0, (float) $customer->fresh()->current_due);
+
+        $log = \App\Models\AuditLog::where('action', 'invoice.payment_update')->latest('id')->first();
+        $this->assertEquals([7500, 2500], [$log->changes['details']['before']['amount'], $log->changes['details']['after']['amount']]);
+
+        // A payment belongs to its own invoice only.
+        $other = $this->bill(['paid_amount' => 0])->json('id');
+        $this->putJson("/api/invoices/{$other}/payments/{$payment->id}", ['amount' => 100, 'method' => 'cash'])->assertNotFound();
+    }
 }
