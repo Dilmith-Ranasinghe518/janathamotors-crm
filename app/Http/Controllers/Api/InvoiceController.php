@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\Invoice;
+use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\StockLedger;
@@ -71,6 +72,9 @@ class InvoiceController extends Controller
             'payment_mode' => ['nullable', Rule::in(self::PAYMENT_MODES)],
             'additional_info' => ['nullable', 'string', 'max:1000'],
             'paid_amount' => ['nullable', 'numeric', 'min:0'],
+            'payment_reference_no' => [Rule::requiredIf(fn () => $this->needsPaymentReference($request)), 'nullable', 'string', 'max:100'],
+            'payment_bank_name' => ['nullable', 'string', 'max:100'],
+            'payment_cheque_date' => ['nullable', 'date'],
             'items' => ['required', 'array', 'min:1'],
             // A line is either an existing product, or a new item typed on the invoice (name + price).
             'items.*.product_id' => ['nullable', 'required_without:items.*.new_product_name', 'exists:products,id'],
@@ -81,6 +85,7 @@ class InvoiceController extends Controller
         ], [
             'customer_id.required' => 'Please select a customer for this credit bill.',
             'customer_id.required_if_accepted' => 'Please select a customer for this credit bill.',
+            'payment_reference_no.required' => 'Enter the transfer reference or cheque number.',
         ]);
 
         // The same bill sent again (a retry, or an offline bill re-uploaded) returns the first copy.
@@ -167,15 +172,13 @@ class InvoiceController extends Controller
             }
 
             if ($paidAmount > 0) {
+                $method = $this->paymentMethodFor($data['payment_mode'] ?? null);
                 $invoice->payments()->create([
                     'amount' => $paidAmount,
-                    // payments.method allows cash / card / bank_transfer / other
-                    'method' => in_array($data['payment_mode'] ?? null, ['cash', 'card', 'bank_transfer'], true)
-                        ? $data['payment_mode']
-                        : (($data['payment_mode'] ?? null) ? 'other' : 'cash'),
+                    'method' => $method,
                     'paid_at' => now(),
                     'received_by' => $request->user()->id,
-                ]);
+                ] + Payment::referenceFields($method, $data, 'payment_'));
             }
 
             if ($invoice->customer_id) {
@@ -218,6 +221,9 @@ class InvoiceController extends Controller
             'payment_mode' => ['nullable', Rule::in(self::PAYMENT_MODES)],
             'additional_info' => ['nullable', 'string', 'max:1000'],
             'paid_amount' => ['nullable', 'numeric', 'min:0'],
+            'payment_reference_no' => [Rule::requiredIf(fn () => $this->needsPaymentReference($request)), 'nullable', 'string', 'max:100'],
+            'payment_bank_name' => ['nullable', 'string', 'max:100'],
+            'payment_cheque_date' => ['nullable', 'date'],
             'items' => ['required', 'array', 'min:1'],
             // A line is either an existing product, or a new item typed on the invoice (name + price).
             'items.*.product_id' => ['nullable', 'required_without:items.*.new_product_name', 'exists:products,id'],
@@ -228,6 +234,7 @@ class InvoiceController extends Controller
         ], [
             'customer_id.required' => 'Please select a customer for this credit bill.',
             'customer_id.required_if_accepted' => 'Please select a customer for this credit bill.',
+            'payment_reference_no.required' => 'Enter the transfer reference or cheque number.',
         ]);
 
         $updatedInvoice = DB::transaction(function () use (&$data, $invoice, $request) {
@@ -322,6 +329,14 @@ class InvoiceController extends Controller
 
             if ($invoice->customer_id && $dueAmount > 0) {
                 $invoice->customer()->increment('current_due', $dueAmount);
+            }
+
+            // A changed mode of payment, or its reference, goes on the payment taken with the bill.
+            $first = $invoice->payments()->orderBy('id')->first();
+            $takenWithBill = $first && abs($first->paid_at->diffInSeconds($invoice->created_at)) <= 120;
+            if (! empty($data['payment_mode']) && $data['payment_mode'] !== 'credit' && $takenWithBill) {
+                $method = $this->paymentMethodFor($data['payment_mode']);
+                $first->update(['method' => $method] + Payment::referenceFields($method, $data, 'payment_'));
             }
 
             AccountingSync::record($invoice, 'updated');
@@ -690,6 +705,8 @@ class InvoiceController extends Controller
             'company' => $this->companyDetails(),
             'vat' => $this->vatBreakdown($invoice),
             'paymentMode' => $invoice->payment_mode ? ucwords(str_replace('_', ' ', $invoice->payment_mode)) : null,
+            // Transfer references and cheque numbers of the payments, for the bill.
+            'paymentReferences' => $invoice->payments()->orderBy('id')->get()->map->referenceLabel()->filter()->values()->all(),
             'icons' => $this->billIcons(),
             'logoDataUri' => file_exists($logoPath)
                 ? 'data:image/png;base64,'.base64_encode(file_get_contents($logoPath))
@@ -823,6 +840,24 @@ class InvoiceController extends Controller
                 'discount' => ["This bill gives a {$percent}% discount; your limit is {$limit}%. Ask a manager to approve it."],
             ]);
         }
+    }
+
+    /** The payment method stored for an invoice's mode of payment ("online" and the like are "other"). */
+    private function paymentMethodFor(?string $mode): string
+    {
+        if (! $mode || $mode === 'credit') {
+            return 'cash';
+        }
+
+        return in_array($mode, Payment::METHODS, true) ? $mode : 'other';
+    }
+
+    /** A bank transfer or cheque bill that takes money now must say its reference. */
+    private function needsPaymentReference(Request $request): bool
+    {
+        return in_array($request->input('payment_mode'), Payment::NEEDS_REFERENCE, true)
+            && (float) $request->input('paid_amount', 0) > 0
+            && ! $request->boolean('is_credit');
     }
 
     /** The app's own reference for a bill (X-Client-Ref header), used to avoid duplicates. */

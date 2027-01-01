@@ -127,4 +127,23 @@ class ProductSearchTest extends TestCase
         $this->assertSame(['BOOT STEERING RACK ELITE', 'HEAD LAMP VIVA LH'], $this->search('elite'));
         $this->assertSame(['HEAD LAMP VIVA LH'], $this->search('elite head lamp'));
     }
+
+    public function test_vehicle_filter_treats_viva_and_elite_as_one(): void
+    {
+        $make = \App\Models\VehicleBrand::create(['name' => 'Perodua']);
+        $viva = \App\Models\VehicleModel::create(['name' => 'Viva', 'vehicle_brand_id' => $make->id]);
+        $elite = \App\Models\VehicleModel::create(['name' => 'Elite', 'vehicle_brand_id' => $make->id]);
+        $axia = \App\Models\VehicleModel::create(['name' => 'Axia', 'vehicle_brand_id' => $make->id]);
+
+        $this->product('SHOCK ABSORBER', '1', null, '601')->update(['vehicle_model_id' => $elite->id]);
+        $this->product('HEAD LAMP VIVA LH', '2', null, '602');
+        $this->product('BOOT STEERING RACK ELITE', '3', null, '603');
+        $this->product('BRAKE PAD', '4', null, '604')->update(['vehicle_model_id' => $axia->id]);
+
+        $names = fn ($model) => collect($this->getJson("/api/products?vehicle_model_id={$model->id}&sort=item_code")->assertOk()->json('data'))->pluck('name')->all();
+        $all = ['SHOCK ABSORBER', 'HEAD LAMP VIVA LH', 'BOOT STEERING RACK ELITE'];
+        $this->assertSame($all, $names($viva));
+        $this->assertSame($all, $names($elite));
+        $this->assertSame(['BRAKE PAD'], $names($axia));
+    }
 }

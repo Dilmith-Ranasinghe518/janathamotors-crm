@@ -83,10 +83,18 @@ class ProductController extends Controller
      */
     private function filterByVehicle($query, $models, ?int $makeId = null)
     {
+        // A vehicle sold under another name (Viva = Elite) brings in that name too.
         $words = $models->flatMap(fn ($m) => preg_split('/[^A-Za-z0-9]+/', strtoupper($m->name)))
             ->filter(fn ($w) => strlen($w) >= 3 && ! ctype_digit($w))
+            ->flatMap(fn ($w) => ProductSearch::vehicleAliases($w))
             ->unique()
             ->values();
+        $aliasOnly = $words->diff($models->flatMap(fn ($m) => preg_split('/[^A-Za-z0-9]+/', strtoupper($m->name))));
+        if ($aliasOnly->isNotEmpty()) {
+            $models = $models->merge(VehicleModel::all()->filter(
+                fn ($m) => array_intersect(preg_split('/[^A-Za-z0-9]+/', strtoupper($m->name)), $aliasOnly->all()) !== []
+            ))->unique('id');
+        }
 
         return $query->where(function ($q) use ($models, $makeId, $words) {
             $q->whereIn('products.vehicle_model_id', $models->pluck('id')->all() ?: [0]);

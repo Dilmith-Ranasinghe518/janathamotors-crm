@@ -64,6 +64,27 @@ class ProductSearch
         'viva' => 'elite',
     ];
 
+    /**
+     * Vehicles sold under more than one name. Used by the Inventory vehicle filter; the search box
+     * gets the same pairs from WORDS above (and resources/js/lib/productSearch.js).
+     */
+    public const VEHICLE_ALIASES = [
+        ['elite', 'viva'],
+    ];
+
+    /** Every name this vehicle word is also sold as, including itself (upper case). */
+    public static function vehicleAliases(string $word): array
+    {
+        $word = strtolower($word);
+        foreach (self::VEHICLE_ALIASES as $group) {
+            if (in_array($word, $group, true)) {
+                return array_map('strtoupper', $group);
+            }
+        }
+
+        return [strtoupper($word)];
+    }
+
     /* ---------------------------------------------------------------- public API */
 
     /** Only products matching the search (smart: typos, synonyms, ignored filler words). */

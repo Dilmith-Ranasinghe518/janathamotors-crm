@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
+use App\Models\Payment;
+use Illuminate\Validation\Rule;
 use App\Support\AccountingSync;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,8 +17,8 @@ class PaymentController extends Controller
     {
         $data = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01'],
-            'method' => ['required', 'in:cash,card,bank_transfer,other'],
-        ]);
+            'method' => ['required', Rule::in(Payment::METHODS)],
+        ] + Payment::referenceRules('', 'method'), Payment::referenceMessages(''));
 
         if ($invoice->status === 'cancelled') {
             throw ValidationException::withMessages(['invoice' => ['Cannot pay a cancelled invoice.']]);
@@ -31,6 +33,7 @@ class PaymentController extends Controller
                 'amount' => $data['amount'],
                 'method' => $data['method'],
                 'paid_at' => now(),
+            ] + Payment::referenceFields($data['method'], $data) + [
                 'received_by' => $request->user()->id,
             ]);
 

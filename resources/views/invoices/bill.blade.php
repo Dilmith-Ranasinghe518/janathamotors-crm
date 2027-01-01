@@ -275,6 +275,9 @@
     <table class="words">
         <tr><td style="width: 26%;"><strong>Total Amount In Words</strong></td><td style="width: 3%;">:</td><td>{{ $vat['words'] }}</td></tr>
         <tr><td><strong>Mode of Payment</strong></td><td>:</td><td>{{ $paymentMode ?: ($invoice->is_credit ? 'Credit' : '—') }}</td></tr>
+        @foreach ($paymentReferences ?? [] as $paymentReference)
+        <tr><td><strong>{{ $loop->first ? 'Payment Reference' : '' }}</strong></td><td>{{ $loop->first ? ':' : '' }}</td><td>{{ $paymentReference }}</td></tr>
+        @endforeach
     </table>
 
     @if($company['footer_note'])

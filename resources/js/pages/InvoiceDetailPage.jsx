@@ -9,6 +9,7 @@ import { WhatsAppSendButton, WhatsAppSendModal } from '../components/WhatsAppSen
 import { ActionSheet } from '../components/ActionSheet'
 import { printInvoicePdf } from '../lib/printPdf'
 import { DeliveryNoteModal } from '../components/DeliveryNoteModal'
+import { PaymentReferenceModal, needsReference, referenceLabel } from '../components/PaymentReferenceModal'
 
 export function InvoiceDetailPage() {
   const { id } = useParams()
@@ -20,6 +21,8 @@ export function InvoiceDetailPage() {
   const [amount, setAmount] = useState('')
   const [method, setMethod] = useState('cash')
   const [error, setError] = useState('')
+  const [referenceOpen, setReferenceOpen] = useState(false)
+  const [reference, setReference] = useState(null)
   const [deliveryOpen, setDeliveryOpen] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -35,6 +38,8 @@ export function InvoiceDetailPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['invoices', id] })
       setPayOpen(false)
+      setReferenceOpen(false)
+      setReference(null)
       setAmount('')
     },
     onError: (err) => setError(apiErrorMessage(err, 'Could not record payment.')),
@@ -335,7 +340,10 @@ export function InvoiceDetailPage() {
               {invoice.payments.map((p) => (
                 <tr key={p.id} className="border-b border-[var(--line)] last:border-0">
                   <td className="px-4 py-3">{new Date(p.paid_at).toLocaleString()}</td>
-                  <td className="px-4 py-3 capitalize">{p.method.replace('_', ' ')}</td>
+                  <td className="px-4 py-3">
+                    <span className="capitalize">{p.method.replace('_', ' ')}</span>
+                    {referenceLabel(p) && <span className="block text-xs text-[var(--muted)]">{referenceLabel(p)}</span>}
+                  </td>
                   <td className="px-4 py-3 text-right tabular-nums">{Number(p.amount).toFixed(2)}</td>
                 </tr>
               ))}
@@ -352,6 +360,12 @@ export function InvoiceDetailPage() {
             onSubmit={(e) => {
               e.preventDefault()
               setError('')
+              // Bank transfers and cheques ask for their reference first.
+              if (needsReference(method)) {
+                setPayOpen(false)
+                setReferenceOpen(true)
+                return
+              }
               payMutation.mutate({ amount: Number(amount), method })
             }}
             className="flex flex-col gap-4"
@@ -362,15 +376,36 @@ export function InvoiceDetailPage() {
               <option value="cash">Cash</option>
               <option value="card">Card</option>
               <option value="bank_transfer">Bank transfer</option>
+              <option value="cheque">Cheque</option>
               <option value="other">Other</option>
             </Select>
             {error && <p className="text-sm text-[var(--critical)]">{error}</p>}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="secondary" onClick={() => setPayOpen(false)}>Cancel</Button>
-              <Button type="submit" disabled={payMutation.isPending}>Save payment</Button>
+              <Button type="submit" disabled={payMutation.isPending}>{needsReference(method) ? 'Next' : 'Save payment'}</Button>
             </div>
           </form>
         </Modal>
+      )}
+
+      {referenceOpen && (
+        <PaymentReferenceModal
+          method={method}
+          amount={amount}
+          initial={reference}
+          busy={payMutation.isPending}
+          error={error}
+          onConfirm={(ref) => {
+            setError('')
+            setReference(ref)
+            payMutation.mutate({ amount: Number(amount), method, ...ref, cheque_date: ref.cheque_date || null })
+          }}
+          onClose={() => {
+            setReferenceOpen(false)
+            setError('')
+            setPayOpen(true)
+          }}
+        />
       )}
     </div>
   )

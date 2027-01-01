@@ -23,6 +23,7 @@ import { searchProducts } from '../lib/productSearch'
 import { useAllProducts } from '../lib/useAllProducts'
 import { Button, Card, PageHeader } from '../components/ui'
 import { CustomerSelect } from '../components/CustomerSelect'
+import { PaymentReferenceModal, needsReference } from '../components/PaymentReferenceModal'
 
 const blankLine = { product_id: '', new_product_name: '', product_name: '', product_data: null, quantity: 1, unit_price: '', discount: 0 }
 
@@ -303,6 +304,9 @@ export function InvoiceCreatePage() {
   const [paymentMode, setPaymentMode] = useState(searchParams.get('type') === 'credit' ? 'credit' : 'cash')
   const [additionalInfo, setAdditionalInfo] = useState('')
   const [paidAmount, setPaidAmount] = useState('0')
+  // Bank transfer / cheque reference, asked for in a popup when the bill is saved.
+  const [paymentReference, setPaymentReference] = useState(null)
+  const [pendingPayload, setPendingPayload] = useState(null)
   // New sales invoices default to fully paid (the amount paid follows the total);
   // credit bills start unpaid, and an edited invoice takes its saved state.
   const [isFullyPaid, setIsFullyPaid] = useState(() => !isEdit && searchParams.get('type') !== 'credit')
@@ -343,6 +347,14 @@ export function InvoiceCreatePage() {
       setDeliveryDate(String(inv.delivery_date || inv.created_at || '').slice(0, 10))
       setPlaceOfSupply(inv.place_of_supply || '')
       setPaymentMode(inv.payment_mode || (inv.is_credit ? 'credit' : 'cash'))
+      const firstPayment = inv.payments?.[0]
+      if (firstPayment?.reference_no) {
+        setPaymentReference({
+          reference_no: firstPayment.reference_no,
+          bank_name: firstPayment.bank_name || '',
+          cheque_date: String(firstPayment.cheque_date || '').slice(0, 10),
+        })
+      }
       setAdditionalInfo(inv.additional_info || '')
 
       setPaidAmount(String(inv.paid_amount || '0'))
@@ -469,7 +481,7 @@ export function InvoiceCreatePage() {
       return
     }
 
-    saveMutation.mutate({
+    const payload = {
       customer_id: customerId || null,
       customer_name: customerName || null,
       customer_phone: customerPhone || null,
@@ -486,6 +498,24 @@ export function InvoiceCreatePage() {
       paid_amount: Number(paidAmount) || 0,
       is_credit: isCredit,
       items,
+    }
+
+    // A bank transfer or cheque taken now asks for its reference number first.
+    if (!isCredit && needsReference(paymentMode) && Number(paidAmount) > 0) {
+      setPendingPayload(payload)
+      return
+    }
+    saveMutation.mutate(payload)
+  }
+
+  function saveWithReference(ref) {
+    setError('')
+    setPaymentReference(ref)
+    saveMutation.mutate({
+      ...pendingPayload,
+      payment_reference_no: ref.reference_no,
+      payment_bank_name: ref.bank_name || null,
+      payment_cheque_date: ref.cheque_date || null,
     })
   }
 
@@ -915,8 +945,9 @@ export function InvoiceCreatePage() {
                       <option value="cash">Cash</option>
                       <option value="card">Card</option>
                       <option value="bank_transfer">Bank Transfer</option>
-                      {/* keep an older bill's other mode (e.g. cheque) selectable when editing */}
-                      {paymentMode && !['cash', 'card', 'bank_transfer'].includes(paymentMode) && (
+                      <option value="cheque">Cheque</option>
+                      {/* keep an older bill's other mode (e.g. online) selectable when editing */}
+                      {paymentMode && !['cash', 'card', 'bank_transfer', 'cheque'].includes(paymentMode) && (
                         <option value={paymentMode}>{paymentMode.replace('_', ' ')}</option>
                       )}
                     </select>
@@ -964,6 +995,21 @@ export function InvoiceCreatePage() {
           </Card>
         </div>
       </form>
+
+      {pendingPayload && (
+        <PaymentReferenceModal
+          method={paymentMode}
+          amount={pendingPayload.paid_amount}
+          initial={paymentReference}
+          busy={saveMutation.isPending}
+          error={error}
+          onConfirm={saveWithReference}
+          onClose={() => {
+            setPendingPayload(null)
+            setError('')
+          }}
+        />
+      )}
     </div>
   )
 }
