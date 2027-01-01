@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'delivery_date', 'place_of_supply', 'payment_mode', 'additional_info', 'vat_rate', 'vat_amount',
     'subtotal', 'discount', 'tax', 'total',
     'paid_amount', 'due_amount', 'status', 'is_credit', 'created_offline', 'client_ref', 'created_by',
-    'delivery_name', 'delivery_address', 'delivery_phone', 'delivery_via',
+    'delivery_name', 'delivery_address', 'delivery_phone', 'delivery_via', 'is_starred', 'remark',
 ])]
 class Invoice extends Model
 {
@@ -21,6 +21,7 @@ class Invoice extends Model
     {
         return [
             'is_credit' => 'boolean',
+            'is_starred' => 'boolean',
             'created_offline' => 'boolean',
             'delivery_date' => 'date:Y-m-d',
             'vat_rate' => 'decimal:2',

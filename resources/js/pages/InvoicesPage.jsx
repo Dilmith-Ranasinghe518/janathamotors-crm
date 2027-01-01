@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, Eye, FileDown, Pencil, Trash2, Truck, Plus, CreditCard, Search, X, ChevronLeft, ChevronRight, MoreHorizontal, SlidersHorizontal, MessageCircle, Printer } from 'lucide-react'
+import { Ban, Eye, FileDown, Pencil, Star, StickyNote, Trash2, Truck, Plus, CreditCard, Search, X, ChevronLeft, ChevronRight, MoreHorizontal, SlidersHorizontal, MessageCircle, Printer } from 'lucide-react'
 import { api, apiErrorMessage } from '../lib/api'
 import { Button, Card, EmptyState, Input, Modal, PageHeader, Select, StatusBadge } from '../components/ui'
 import { ActionSheet } from '../components/ActionSheet'
@@ -13,7 +13,72 @@ import { printInvoicePdf } from '../lib/printPdf'
 import { DeliveryNoteModal } from '../components/DeliveryNoteModal'
 
 /** A delivery note needs the customer's name plus an address or phone number. */
-const emptyFilters = { status: '', type: '', store_id: '', from: '', to: '' }
+const emptyFilters = { status: '', type: '', store_id: '', from: '', to: '', starred: '' }
+
+/** Star toggle: filled amber when the invoice is starred. */
+function StarButton({ starred, disabled, onToggle, className = '' }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      disabled={disabled}
+      aria-pressed={starred}
+      aria-label={starred ? 'Remove star' : 'Star this invoice'}
+      title={starred ? 'Remove star' : 'Star this invoice'}
+      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition hover:bg-[var(--paper)] disabled:cursor-default disabled:hover:bg-transparent ${starred ? 'text-[#d99a1e]' : 'text-[var(--muted)] opacity-60 hover:opacity-100'} ${className}`}
+    >
+      <Star className="h-[18px] w-[18px]" fill={starred ? 'currentColor' : 'none'} strokeWidth={2} />
+    </button>
+  )
+}
+
+function StarredFilter({ value, onChange }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(value ? '' : '1')}
+      aria-pressed={Boolean(value)}
+      className={`inline-flex h-[38px] items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition ${value ? 'border-[#d99a1e] bg-[#d99a1e]/10 text-[#b57d10]' : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--paper)]'}`}
+    >
+      <Star className="h-4 w-4" fill={value ? 'currentColor' : 'none'} /> Starred only
+    </button>
+  )
+}
+
+function RemarkModal({ invoice, busy, error, onSave, onClose }) {
+  const [text, setText] = useState(invoice.remark || '')
+  return (
+    <Modal title={`Remark · ${invoice.invoice_no}`} onClose={onClose}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          onSave(text.trim())
+        }}
+        className="flex flex-col gap-4"
+      >
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="font-medium text-[var(--ink)]">Remark</span>
+          <textarea
+            autoFocus
+            rows={3}
+            maxLength={500}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="e.g. Customer will collect on Monday"
+            className="w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-2 text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+          />
+          <span className="text-right text-xs text-[var(--muted)]">{text.length}/500 · shown in the invoice list, not on the bill</span>
+        </label>
+        {error && <p className="text-sm text-[var(--critical)]">{error}</p>}
+        <div className="flex justify-end gap-2">
+          {invoice.remark && <Button type="button" variant="secondary" className="mr-auto" onClick={() => onSave('')}>Remove</Button>}
+          <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save remark'}</Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
 
 export function InvoicesPage() {
   const { can, user, hasRole } = useAuth()
@@ -30,6 +95,8 @@ export function InvoicesPage() {
   const [actionsFor, setActionsFor] = useState(null)
   const [whatsappFor, setWhatsappFor] = useState(null)
   const [deliveryFor, setDeliveryFor] = useState(null)
+  const [remarkFor, setRemarkFor] = useState(null)
+  const [remarkError, setRemarkError] = useState('')
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -72,12 +139,38 @@ export function InvoicesPage() {
             store_id: filters.store_id || undefined,
             from: filters.from || undefined,
             to: filters.to || undefined,
+            starred: filters.starred || undefined,
           },
         })
         .then((r) => r.data),
     placeholderData: (prev) => prev,
   })
   const meta = invoicesQuery.data
+  const canFlag = can('create_invoice')
+
+  // Star / remark: shown at once, then saved; a failed save puts the list back.
+  const flagMutation = useMutation({
+    mutationFn: ({ id, ...changes }) => api.patch(`/invoices/${id}/flag`, changes).then((r) => r.data),
+    onMutate: async ({ id, ...changes }) => {
+      const key = ['invoices', debouncedSearch, filters, page]
+      await queryClient.cancelQueries({ queryKey: key })
+      const previous = queryClient.getQueryData(key)
+      queryClient.setQueryData(key, (old) => old && { ...old, data: old.data.map((inv) => (inv.id === id ? { ...inv, ...changes } : inv)) })
+      return { key, previous }
+    },
+    onError: (err, _vars, ctx) => {
+      if (ctx?.previous) queryClient.setQueryData(ctx.key, ctx.previous)
+      setRemarkError(apiErrorMessage(err, 'Could not save.'))
+      if (!remarkFor) alert(apiErrorMessage(err, 'Could not save the star.'))
+    },
+    onSuccess: () => setRemarkFor(null),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['invoices'] }),
+  })
+  const toggleStar = (inv) => flagMutation.mutate({ id: inv.id, is_starred: !inv.is_starred })
+  const openRemark = (inv) => {
+    setRemarkError('')
+    setRemarkFor(inv)
+  }
 
   const voidMutation = useMutation({
     mutationFn: (id) => api.post(`/invoices/${id}/void`),
@@ -244,6 +337,7 @@ export function InvoicesPage() {
             <Input type="date" aria-label="To date" title="To date" value={filters.to} min={filters.from || undefined} onChange={(e) => setFilter('to', e.target.value)} />
           </div>
         </div>
+        <StarredFilter value={filters.starred} onChange={(v) => setFilter('starred', v)} />
         </div>
         {hasFilters && (
           <button
@@ -291,6 +385,7 @@ export function InvoicesPage() {
             <Input type="date" aria-label="To date" title="To date" value={filters.to} min={filters.from || undefined} onChange={(e) => setFilter('to', e.target.value)} />
           </div>
         </div>
+        <StarredFilter value={filters.starred} onChange={(v) => setFilter('starred', v)} />
           </div>
           <div className="mt-5 flex gap-2">
             <Button variant="secondary" className="flex-1 py-3" onClick={() => { clearFilters(); setFiltersOpen(false) }}>Clear</Button>
@@ -309,7 +404,10 @@ export function InvoicesPage() {
           <ul className="divide-y divide-[var(--line)] md:hidden">
             {invoices.map((inv) => (
               <li key={inv.id} className="flex items-stretch">
-                <Link to={`/invoices/${inv.id}`} className="min-w-0 flex-1 px-4 py-3.5 active:bg-[var(--paper)]">
+                <div className="flex w-11 shrink-0 items-start justify-center pt-2.5">
+                  <StarButton starred={inv.is_starred} disabled={!canFlag} onToggle={() => toggleStar(inv)} />
+                </div>
+                <Link to={`/invoices/${inv.id}`} className="min-w-0 flex-1 py-3.5 pr-4 active:bg-[var(--paper)]">
                   <div className="flex items-center gap-2">
                     <span className="truncate font-mono text-[13px] font-extrabold text-[var(--ink)]">{inv.invoice_no}</span>
                     {inv.is_credit && <span className="rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--warning)]">Credit</span>}
@@ -323,6 +421,12 @@ export function InvoicesPage() {
                     <span className="truncate">{new Date(inv.created_at).toLocaleDateString()}{(inv.customer_phone || inv.customer?.phone) ? ` · ${inv.customer_phone || inv.customer?.phone}` : ''}</span>
                     {Number(inv.due_amount) > 0 && <span className="shrink-0 font-semibold tabular-nums text-[var(--critical)]">Due {Number(inv.due_amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>}
                   </div>
+                  {inv.remark && (
+                    <p className="mt-1.5 flex items-start gap-1.5 rounded-md bg-[var(--paper)] px-2 py-1 text-xs text-[var(--ink)]">
+                      <StickyNote className="mt-px h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
+                      <span className="line-clamp-2">{inv.remark}</span>
+                    </p>
+                  )}
                 </Link>
                 <button
                   type="button"
@@ -338,18 +442,23 @@ export function InvoicesPage() {
           <table className="hidden w-full text-sm md:table">
             <thead>
               <tr className="border-b border-[var(--line)] text-left text-xs uppercase tracking-wide text-[var(--muted)]">
+                <th className="w-12 py-3 pl-3"><span className="sr-only">Starred</span><Star className="mx-auto h-3.5 w-3.5" /></th>
                 <th className="px-4 py-3">Invoice No</th>
                 <th className="px-4 py-3">Customer</th>
                 <th className="px-4 py-3">Date</th>
                 <th className="px-4 py-3 text-right">Total (LKR)</th>
                 <th className="px-4 py-3 text-right">Due (LKR)</th>
                 <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Remark</th>
                 <th className="px-4 py-3 text-center">Actions</th>
               </tr>
             </thead>
             <tbody>
               {invoices.map((inv) => (
                 <tr key={inv.id} className="border-b border-[var(--line)] last:border-0 hover:bg-[var(--paper)] transition">
+                  <td className="py-3 pl-3 text-center">
+                    <StarButton starred={inv.is_starred} disabled={!canFlag} onToggle={() => toggleStar(inv)} />
+                  </td>
                   <td className="px-4 py-3">
                     <span className="inline-block rounded-lg border border-[var(--line)] bg-[var(--paper)] px-2.5 py-1 font-mono text-xs font-extrabold text-[var(--ink)] shadow-2xs">
                       {inv.invoice_no}
@@ -375,6 +484,29 @@ export function InvoicesPage() {
                   </td>
                   <td className="px-4 py-3">
                     <StatusBadge status={inv.status} />
+                  </td>
+                  <td className="max-w-[14rem] px-4 py-3">
+                    {inv.remark ? (
+                      <button
+                        type="button"
+                        disabled={!canFlag}
+                        onClick={() => openRemark(inv)}
+                        title={inv.remark}
+                        className="block w-full rounded-md px-1.5 py-1 text-left text-xs text-[var(--ink)] hover:bg-[var(--surface)] disabled:cursor-default"
+                      >
+                        <span className="line-clamp-2">{inv.remark}</span>
+                      </button>
+                    ) : canFlag ? (
+                      <button
+                        type="button"
+                        onClick={() => openRemark(inv)}
+                        className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-semibold text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--ink)]"
+                      >
+                        <Plus className="h-3.5 w-3.5" /> Add
+                      </button>
+                    ) : (
+                      <span className="text-xs text-[var(--muted)]">—</span>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-center gap-1.5">
@@ -473,6 +605,8 @@ export function InvoicesPage() {
             can('create_invoice') && { label: 'Delivery note', hint: 'Check or edit the details, then open or print', icon: Truck, onClick: () => setDeliveryFor(actionsFor) },
             (actionsFor.customer_tin || actionsFor.customer?.tin) && { label: 'VAT bill', icon: FileDown, onClick: () => openPdf(actionsFor, 'vat') },
             (actionsFor.customer_tin || actionsFor.customer?.tin) && { label: 'Print VAT bill', icon: Printer, onClick: () => printBill(actionsFor, 'vat') },
+            canFlag && { label: actionsFor.is_starred ? 'Remove star' : 'Star invoice', icon: Star, onClick: () => toggleStar(actionsFor) },
+            canFlag && { label: actionsFor.remark ? 'Edit remark' : 'Add remark', icon: StickyNote, onClick: () => openRemark(actionsFor) },
             { label: 'Edit invoice', icon: Pencil, to: `/invoices/${actionsFor.id}/edit` },
             actionsFor.status !== 'cancelled' && can('void_invoice') && { label: 'Void invoice', hint: 'Cancels it and restores stock', icon: Ban, danger: true, onClick: () => handleVoid(actionsFor) },
             isAdmin && { label: 'Delete invoice', hint: 'Admin only, cannot be undone', icon: Trash2, danger: true, onClick: () => handleDelete(actionsFor) },
@@ -481,6 +615,18 @@ export function InvoicesPage() {
       )}
       {deliveryFor && <DeliveryNoteModal invoice={deliveryFor} onClose={() => setDeliveryFor(null)} />}
       {whatsappFor && <WhatsAppSendModal invoice={whatsappFor} onClose={() => setWhatsappFor(null)} />}
+      {remarkFor && (
+        <RemarkModal
+          invoice={remarkFor}
+          busy={flagMutation.isPending}
+          error={remarkError}
+          onSave={(remark) => {
+            setRemarkError('')
+            flagMutation.mutate({ id: remarkFor.id, remark })
+          }}
+          onClose={() => setRemarkFor(null)}
+        />
+      )}
     </div>
   )
 }

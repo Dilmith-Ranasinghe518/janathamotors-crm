@@ -32,6 +32,7 @@ class InvoiceController extends Controller
             ->with('customer:id,name,phone,tin,address')
             ->when($request->integer('customer_id'), fn ($q, $id) => $q->where('customer_id', $id))
             ->when($request->string('status')->isNotEmpty(), fn ($q) => $q->where('status', $request->string('status')))
+            ->when($request->boolean('starred'), fn ($q) => $q->where('is_starred', true))
             ->when($request->filled('type'), fn ($q) => $q->where('is_credit', $request->input('type') === 'credit'))
             ->when($request->filled('store_id'), fn ($q) => $q->where('store_id', $request->input('store_id')))
             ->when($request->filled('from'), fn ($q) => $q->whereDate('created_at', '>=', $request->date('from')))
@@ -39,6 +40,7 @@ class InvoiceController extends Controller
             ->when($request->string('search')->trim()->isNotEmpty(), function ($q) use ($request) {
                 $term = '%'.$request->string('search')->trim().'%';
                 $q->where(fn ($q) => $q->where('invoice_no', 'like', $term)
+                    ->orWhere('remark', 'like', $term)
                     ->orWhere('customer_name', 'like', $term)
                     ->orWhere('customer_phone', 'like', $term)
                     ->orWhere('vehicle_no', 'like', $term)
@@ -48,6 +50,28 @@ class InvoiceController extends Controller
             ->latest()
             ->latest('id')
             ->paginate(20);
+    }
+
+    /**
+     * Star an invoice or change its remark. These are notes for the shop only: the bill, its
+     * totals and the accounting system are not touched.
+     */
+    public function updateFlag(Request $request, Invoice $invoice)
+    {
+        $data = $request->validate([
+            'is_starred' => ['sometimes', 'boolean'],
+            'remark' => ['sometimes', 'nullable', 'string', 'max:500'],
+        ]);
+        if (array_key_exists('remark', $data)) {
+            $data['remark'] = trim((string) $data['remark']) ?: null;
+        }
+
+        $request->attributes->set('activity', [
+            'changes' => ['before' => $invoice->only(array_keys($data)), 'after' => $data],
+        ]);
+        $invoice->update($data);
+
+        return response()->json($invoice->only('id', 'is_starred', 'remark'));
     }
 
     public function store(Request $request)
