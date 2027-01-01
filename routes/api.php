@@ -27,6 +27,12 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::get('/maintenance-status', [SettingController::class, 'publicStatus']);
+// Janatha Accounts sending stock: signed with the accounting secret, no user login.
+Route::prefix('accounts-link')->middleware('throttle:60,1')->controller(\App\Http\Controllers\Api\AccountsStockController::class)->group(function () {
+    Route::get('/stores', 'linkStores');
+    Route::post('/dispatches', 'linkDispatch');
+    Route::post('/dispatches/{uuid}/cancel', 'linkCancel');
+});
 // Bill PDF for customers, from the signed link sent on WhatsApp (no sign-in; the signature is checked).
 Route::get('/shared-bill/{code}', [InvoiceController::class, 'proxiedPdf'])->where('code', \App\Models\InvoiceShareLink::CODE_PATTERN)->middleware('throttle:120,1');
 Route::get('/bill/{id}', [InvoiceController::class, 'sharedPdf'])->name('invoices.shared-pdf')->whereNumber('id')->middleware(['signed:relative', 'throttle:30,1']);
@@ -57,6 +63,11 @@ Route::middleware(['auth:sanctum', 'active', 'maintenance', 'throttle:api'])->gr
     Route::get('/stock-ledger', [StockController::class, 'index'])->middleware('permission:manage_stock');
     // Staff with create_stock_transfer can make and view transfers, but not adjust stock or read the ledger.
     Route::get('/stock-transfers/{stockTransfer}/po', [StockTransferController::class, 'po'])->middleware('permission:manage_stock|create_stock_transfer');
+    Route::prefix('accounts-stock')->middleware('permission:manage_stock')->controller(\App\Http\Controllers\Api\AccountsStockController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/{dispatch}/receive', 'receive')->whereNumber('dispatch');
+        Route::post('/{dispatch}/reject', 'reject')->whereNumber('dispatch');
+    });
     Route::apiResource('stock-transfers', StockTransferController::class)->only(['index', 'store', 'show'])->middleware('permission:manage_stock|create_stock_transfer');
 
     Route::patch('/shipments/{shipment}/move', [ShipmentController::class, 'move'])->middleware('permission:manage_shipments');

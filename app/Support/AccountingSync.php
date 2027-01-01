@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\AccountingOutbox;
+use App\Models\AccountsDispatch;
 use App\Models\Invoice;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -50,6 +51,47 @@ class AccountingSync
         if ($event !== 'synced') {
             self::sendAfterResponse();
         }
+    }
+
+    /**
+     * Tell Accounts that stock it sent was received or rejected. Goes through the same queue as the
+     * invoices, so it is retried until Accounts confirms it.
+     *
+     * @param string $event received | rejected
+     */
+    public static function recordStock(AccountsDispatch $dispatch, string $event): void
+    {
+        if (! self::enabled()) {
+            return;
+        }
+        $dispatch->loadMissing(['items.product:id,item_code,part_no', 'store:id,code,name', 'decider:id,name']);
+
+        AccountingOutbox::create([
+            'event_id' => (string) Str::uuid(),
+            'event' => 'stock.'.$event,
+            'invoice_id' => 0, // not an invoice
+            'invoice_no' => $dispatch->dispatch_no,
+            'payload' => [
+                'occurred_at' => now()->toIso8601String(),
+                'dispatch' => [
+                    'uuid' => $dispatch->uuid,
+                    'dispatch_no' => $dispatch->dispatch_no,
+                    'status' => $dispatch->status,
+                    'store' => $dispatch->store?->code,
+                    'decided_by' => $dispatch->decider?->name,
+                    'decided_at' => $dispatch->decided_at?->toIso8601String(),
+                    'reason' => $dispatch->reject_reason,
+                    'items' => $dispatch->items->map(fn ($i) => [
+                        'part_no' => $i->part_no,
+                        'quantity' => $i->quantity,
+                        'item_code' => $i->product?->item_code,
+                        'created_product' => $i->created_product,
+                    ])->values()->all(),
+                ],
+            ],
+        ]);
+
+        self::sendAfterResponse();
     }
 
     /** The whole invoice as it is now: each message stands on its own, so none depends on another. */

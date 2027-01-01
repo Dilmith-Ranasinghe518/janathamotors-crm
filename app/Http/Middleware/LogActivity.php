@@ -26,12 +26,12 @@ class LogActivity
         'purchases' => 'purchase', 'stores' => 'store', 'stock-transfers' => 'stock transfer',
         'shipments' => 'shipment', 'whatsapp-orders' => 'WhatsApp order', 'categories' => 'category',
         'brands' => 'brand', 'vehicle-brands' => 'vehicle brand', 'vehicle-models' => 'vehicle model',
-        'users' => 'user', 'roles' => 'role', 'settings' => 'settings', 'accounting' => 'the accounting system', 'stock-in' => 'Stock In', 'user' => 'own account',
+        'users' => 'user', 'roles' => 'role', 'settings' => 'settings', 'accounting' => 'the accounting system', 'stock-in' => 'Stock In', 'accounts-stock' => 'stock from Janatha Accounts', 'accounts-link' => 'stock sent by Janatha Accounts', 'user' => 'own account',
     ];
 
     /** Sub-actions on a record, e.g. POST /invoices/5/void. */
     private const ACTIONS = [
-        'void' => 'Voided', 'number' => 'Changed number of', 'retry' => 'Retried', 'sync' => 'Sent all invoices to', 'payments' => 'Recorded payment on', 'entries' => 'Recorded stock in for', 'stock-in' => 'Switched Stock In on or off in', 'adjust-stock' => 'Adjusted stock of',
+        'void' => 'Voided', 'number' => 'Changed number of', 'retry' => 'Retried', 'sync' => 'Sent all invoices to', 'payments' => 'Recorded payment on', 'entries' => 'Recorded stock in for', 'stock-in' => 'Switched Stock In on or off in', 'adjust-stock' => 'Adjusted stock of', 'receive' => 'Received', 'reject' => 'Rejected',
         'move' => 'Moved', 'status' => 'Changed status of', 'import' => 'Imported', 'flush' => 'Flushed',
         'maintenance' => 'Toggled maintenance mode in', 'password' => 'Changed password of',
         'pdf' => 'Downloaded PDF of', 'whatsapp' => 'Prepared WhatsApp message for', 'delivery-note' => 'Printed delivery note for', 'delivery-details' => 'Edited delivery note details for', 'flag' => 'Changed star or remark of', 'export' => 'Exported', 'template' => 'Downloaded import template of',

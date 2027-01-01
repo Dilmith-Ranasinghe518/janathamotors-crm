@@ -27,6 +27,7 @@ import {
   PanelLeftOpen,
   AlertTriangle,
   PackagePlus,
+  PackageCheck,
   LayoutGrid,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
@@ -54,6 +55,7 @@ const NAV = [
   { to: '/suppliers', label: 'Suppliers & Purchases', permission: 'manage_suppliers', icon: Truck },
   { to: '/stores', label: 'Stores & Outlets', permission: 'manage_stores', icon: Store },
   { to: '/stock-transfers', label: 'Stock Transfers', permission: 'manage_stock|create_stock_transfer', icon: ArrowLeftRight },
+  { to: '/stock-from-accounts', label: 'From Accounts', permission: 'manage_stock', icon: PackageCheck },
   { to: '/shipments', label: 'Shipments', permission: 'manage_shipments', icon: Ship },
   { to: '/reports', label: 'Reports', permission: 'view_reports', icon: BarChart3 },
   { to: '/users', label: 'Users', permission: 'manage_users', icon: UserCheck },
