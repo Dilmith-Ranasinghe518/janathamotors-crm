@@ -33,24 +33,35 @@ if [ ! -f .env ]; then
     echo "Please remember to update database credentials in .env!"
 fi
 
+PHP_BIN="${PHP_BIN:-php}"
+COMPOSER_BIN="${COMPOSER_BIN:-composer}"
+
+# Site shows "back soon" while updating; always brought back up, even if a step fails.
+$PHP_BIN artisan down --retry=15 2>/dev/null || true
+trap '$PHP_BIN artisan up >/dev/null 2>&1 || true' EXIT
+
 echo "Step 1: Installing Composer dependencies (no-dev, optimized)..."
-composer install --no-dev --optimize-autoloader --no-interaction
+# Hostinger disables proc_open, which Composer needs to run Laravel's post-install scripts,
+# so skip them and run package discovery directly (it doesn't need proc_open).
+$COMPOSER_BIN install --no-dev --optimize-autoloader --no-interaction --no-scripts
+$PHP_BIN artisan package:discover --ansi
 
 echo "Step 2: Checking application key..."
 if ! grep -q "^APP_KEY=base64:" .env 2>/dev/null; then
-    php artisan key:generate --force
+    $PHP_BIN artisan key:generate --force
 fi
 
 echo "Step 3: Running database migrations..."
-php artisan migrate --force
+$PHP_BIN artisan migrate --force
 
 echo "Step 4: Ensuring storage link exists..."
-rm -f public/storage 2>/dev/null || true
-php artisan storage:link || true
+# A plain symlink (PHP's symlink() can be disabled on shared hosting).
+[ -L public/storage ] && rm public/storage
+[ -e public/storage ] || ln -s ../storage/app/public public/storage
 
 echo "Step 5: Optimizing caches (config, routes, views)..."
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
+$PHP_BIN artisan config:cache
+$PHP_BIN artisan route:cache
+$PHP_BIN artisan view:cache
 
 echo "=== Deployment Finished Successfully! ==="

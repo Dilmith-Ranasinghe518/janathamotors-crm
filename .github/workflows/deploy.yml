@@ -1,0 +1,77 @@
+# Push to main -> run the tests -> if they pass, update the live site on Hostinger over SSH.
+#
+# Repository secrets (GitHub -> Settings -> Secrets and variables -> Actions):
+#   SSH_HOST     server IP from hPanel -> Advanced -> SSH Access
+#   SSH_PORT     SSH port from the same page (Hostinger uses 65002)
+#   SSH_USER     SSH username (u123456789)
+#   SSH_KEY      private key whose public half is added in hPanel -> SSH Access -> SSH keys
+#   DEPLOY_PATH  full path of the site folder, e.g. /home/u123456789/domains/crm.example.com/public_html
+name: Deploy to Hostinger
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite, gd, zip, intl, bcmath
+          coverage: none
+      - name: Install Composer packages
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Run tests
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan test
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the deploy secrets are set
+        id: ready
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          if [ -z "$SSH_HOST" ] || [ -z "$SSH_KEY" ] || [ -z "$DEPLOY_PATH" ]; then
+            echo "::warning::Deploy skipped: add the SSH_HOST, SSH_PORT, SSH_USER, SSH_KEY and DEPLOY_PATH secrets."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Update the live site
+        if: steps.ready.outputs.go == 'true'
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "${SSH_PORT:-65002}" "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -i ~/.ssh/deploy_key -p "${SSH_PORT:-65002}" "$SSH_USER@$SSH_HOST" \
+            "DEPLOY_PATH='$DEPLOY_PATH' bash -s" <<'REMOTE'
+          set -e
+          cd "$DEPLOY_PATH"
+          echo "Updating $(pwd) to the latest main..."
+          git fetch --prune origin main
+          # Only files in git are replaced; .env, vendor/, storage/ and uploads stay.
+          git reset --hard origin/main
+          bash deploy.sh
+          REMOTE
