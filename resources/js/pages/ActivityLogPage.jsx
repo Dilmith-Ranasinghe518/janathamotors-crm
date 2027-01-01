@@ -180,7 +180,7 @@ export function ActivityLogPage() {
                       <td data-label="Time" className="whitespace-nowrap px-4 py-3 font-mono text-xs text-[var(--ink)]">{log.created_at_lk}</td>
                       <td data-label="User" className="whitespace-nowrap px-4 py-3 text-xs">
                         <div className="font-semibold text-[var(--ink)]">{log.user?.name ?? '—'}</div>
-                        {log.user?.email && <div className="text-[var(--muted)]">{log.user.email}</div>}
+                        {(log.user?.username || log.user?.email) && <div className="text-[var(--muted)]">{log.user.username || log.user.email}</div>}
                       </td>
                       <td className="stack-title px-4 py-3 text-xs">
                         <div className="font-semibold text-[var(--ink)]">{log.description || log.action}</div>

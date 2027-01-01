@@ -43,10 +43,10 @@ class AppServiceProvider extends ServiceProvider
 
         // Sign-in: 5 tries a minute per account + IP, and 20 a minute per IP across accounts.
         RateLimiter::for('login', function (Request $request) {
-            $email = strtolower((string) $request->input('email'));
+            $login = strtolower(trim((string) $request->input('login', $request->input('email'))));
 
             return [
-                Limit::perMinute(5)->by($email.'|'.$request->ip())->response(fn () => response()->json([
+                Limit::perMinute(5)->by($login.'|'.$request->ip())->response(fn () => response()->json([
                     'message' => 'Too many sign-in attempts. Please wait a minute and try again.',
                 ], 429)),
                 Limit::perMinute(20)->by('ip:'.$request->ip())->response(fn () => response()->json([

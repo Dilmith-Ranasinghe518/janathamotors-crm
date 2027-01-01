@@ -25,6 +25,7 @@ class DatabaseSeeder extends Seeder
             $password = env('ADMIN_PASSWORD') ?: \Illuminate\Support\Str::password(16, symbols: false);
             $admin = User::create([
                 'email' => 'admin@janathamotors.lk',
+                'username' => 'admin',
                 'name' => 'Janatha Motors Admin',
                 'password' => $password,
                 'is_active' => true,

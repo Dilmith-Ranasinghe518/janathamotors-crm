@@ -4,7 +4,7 @@ import { api, apiErrorMessage } from '../lib/api'
 import { Button, Card, EmptyState, Input, Modal, PageHeader, Select } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 
-const emptyForm = { name: '', email: '', password: '', role: '', is_active: true }
+const emptyForm = { name: '', username: '', email: '', password: '', role: '', is_active: true }
 
 export function UsersPage() {
   const { user: me } = useAuth()
@@ -42,7 +42,7 @@ export function UsersPage() {
 
   function openEdit(u) {
     setEditing(u)
-    setForm({ name: u.name, email: u.email, password: '', role: u.roles?.[0]?.name ?? '', is_active: u.is_active })
+    setForm({ name: u.name, username: u.username ?? '', email: u.email ?? '', password: '', role: u.roles?.[0]?.name ?? '', is_active: u.is_active })
     setError('')
     setFormOpen(true)
   }
@@ -62,6 +62,7 @@ export function UsersPage() {
             <thead>
               <tr className="border-b border-[var(--line)] text-left text-xs uppercase tracking-wide text-[var(--muted)]">
                 <th className="px-4 py-3">Name</th>
+                <th className="px-4 py-3">Username</th>
                 <th className="px-4 py-3">Email</th>
                 <th className="px-4 py-3">Role</th>
                 <th className="px-4 py-3">Status</th>
@@ -72,7 +73,8 @@ export function UsersPage() {
               {users.map((u) => (
                 <tr key={u.id} className="border-b border-[var(--line)] last:border-0">
                   <td className="stack-title px-4 py-3">{u.name}</td>
-                  <td data-label="Email" className="px-4 py-3 break-all">{u.email}</td>
+                  <td data-label="Username" className="px-4 py-3 break-all font-mono text-xs">{u.username || <span className="font-sans text-[var(--muted)]">—</span>}</td>
+                  <td data-label="Email" className="px-4 py-3 break-all">{u.email || <span className="text-[var(--muted)]">—</span>}</td>
                   <td data-label="Role" className="px-4 py-3">{u.roles?.[0]?.name ?? '—'}</td>
                   <td data-label="Status" className="px-4 py-3">
                     <span className={u.is_active ? 'text-[var(--success)]' : 'text-[var(--muted)]'}>
@@ -103,14 +105,30 @@ export function UsersPage() {
             onSubmit={(e) => {
               e.preventDefault()
               setError('')
-              const payload = { ...form }
+              const payload = { ...form, username: form.username.trim().toLowerCase(), email: form.email.trim() }
+              if (!payload.username && !payload.email) {
+                setError('Enter a username or an email (or both). It is what this user signs in with.')
+                return
+              }
               if (editing && !payload.password) delete payload.password
               saveMutation.mutate(payload)
             }}
             className="flex flex-col gap-4"
           >
             <Input label="Name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            <Input label="Email" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            <div>
+              <Input
+                label="Username"
+                placeholder="e.g. kasun"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={form.username}
+                onChange={(e) => setForm({ ...form, username: e.target.value.toLowerCase().replace(/\s/g, '') })}
+              />
+              <p className="mt-1 text-[11px] text-[var(--muted)]">Letters, numbers, dots, dashes or underscores. They can sign in with this instead of an email.</p>
+            </div>
+            <Input label="Email (optional)" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             <Input
               label={editing ? 'New password (leave blank to keep current)' : 'Password'}
               type="password"

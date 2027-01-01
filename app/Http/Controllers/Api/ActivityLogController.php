@@ -17,7 +17,7 @@ class ActivityLogController extends Controller
         $tz = AuditLog::DISPLAY_TIMEZONE;
 
         return AuditLog::query()
-            ->with('user:id,name,email')
+            ->with('user:id,name,username,email')
             ->when($request->filled('user_id'), fn ($q) => $q->where('user_id', $request->input('user_id')))
             ->when($request->filled('category'), fn ($q) => $q->where('action', 'like', $request->input('category').'.%'))
             ->when($request->filled('from'), fn ($q) => $q->where('created_at', '>=', Carbon::parse($request->input('from'), $tz)->startOfDay()->utc()))

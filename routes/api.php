@@ -86,6 +86,8 @@ Route::middleware(['auth:sanctum', 'active', 'maintenance', 'throttle:api'])->gr
     Route::get('/invoices/{invoice}/pdf', [InvoiceController::class, 'pdf'])->middleware('permission:create_invoice');
     Route::post('/invoices/{invoice}/whatsapp', [InvoiceController::class, 'whatsapp'])->middleware('permission:create_invoice');
     Route::get('/invoices/{invoice}/delivery-note', [InvoiceController::class, 'deliveryNote'])->middleware('permission:create_invoice');
+    Route::get('/invoices/{invoice}/delivery-details', [InvoiceController::class, 'showDeliveryDetails'])->middleware('permission:create_invoice');
+    Route::put('/invoices/{invoice}/delivery-details', [InvoiceController::class, 'updateDeliveryDetails'])->middleware('permission:create_invoice');
     Route::post('/invoices/{invoice}/payments', [PaymentController::class, 'store'])->middleware('permission:create_invoice');
 
     // Petty Cash System

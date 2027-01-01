@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext'
 import { WhatsAppSendButton, WhatsAppSendModal } from '../components/WhatsAppSend'
 import { ActionSheet } from '../components/ActionSheet'
 import { printInvoicePdf } from '../lib/printPdf'
+import { DeliveryNoteModal } from '../components/DeliveryNoteModal'
 
 export function InvoiceDetailPage() {
   const { id } = useParams()
@@ -19,6 +20,7 @@ export function InvoiceDetailPage() {
   const [amount, setAmount] = useState('')
   const [method, setMethod] = useState('cash')
   const [error, setError] = useState('')
+  const [deliveryOpen, setDeliveryOpen] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const [whatsappOpen, setWhatsappOpen] = useState(false)
@@ -150,12 +152,11 @@ export function InvoiceDetailPage() {
               {downloading === 'normal' ? 'Preparing…' : 'PDF'}
             </Button>
             {can('create_invoice') && <WhatsAppSendButton invoice={invoice} />}
-            {(invoice.customer_name || invoice.customer?.name) &&
-              (invoice.customer_address || invoice.customer?.address || invoice.customer_phone || invoice.customer?.phone) && (
-                <Button variant="secondary" onClick={() => downloadPdf('delivery')} disabled={Boolean(downloading)}>
-                  {downloading === 'delivery' ? 'Preparing…' : 'Delivery Note'}
-                </Button>
-              )}
+            {can('create_invoice') && (
+              <Button variant="secondary" onClick={() => setDeliveryOpen(true)}>
+                <Truck className="h-4 w-4 text-[var(--accent)]" /> Delivery Note
+              </Button>
+            )}
             {(invoice.customer_tin || invoice.customer?.tin) && (
               <Button variant="secondary" onClick={() => downloadPdf('vat')} disabled={Boolean(downloading)}>
                 {downloading === 'vat' ? 'Preparing…' : 'VAT Bill'}
@@ -190,8 +191,7 @@ export function InvoiceDetailPage() {
           actions={[
             invoice.status !== 'cancelled' && can('create_invoice') && { label: 'Edit invoice', icon: Pencil, onClick: () => navigate(`/invoices/${invoice.id}/edit`) },
             can('edit_invoice_number') && { label: 'Change number', icon: Hash, onClick: () => { setNewNumber(invoice.invoice_no); setNumberError(''); setNumberOpen(true) } },
-            (invoice.customer_name || invoice.customer?.name) && (invoice.customer_address || invoice.customer?.address || invoice.customer_phone || invoice.customer?.phone) && { label: 'Delivery note', icon: Truck, onClick: () => downloadPdf('delivery') },
-            (invoice.customer_name || invoice.customer?.name) && (invoice.customer_address || invoice.customer?.address || invoice.customer_phone || invoice.customer?.phone) && { label: 'Print delivery note', icon: Printer, onClick: () => printBill('delivery') },
+            can('create_invoice') && { label: 'Delivery note', hint: 'Check or edit the details, then open or print', icon: Truck, onClick: () => setDeliveryOpen(true) },
             (invoice.customer_tin || invoice.customer?.tin) && { label: 'VAT bill', icon: FileDown, onClick: () => downloadPdf('vat') },
             (invoice.customer_tin || invoice.customer?.tin) && { label: 'Print VAT bill', icon: Printer, onClick: () => printBill('vat') },
             invoice.status !== 'cancelled' && can('void_invoice') && { label: 'Void invoice', hint: 'Cancels it and restores stock', icon: Ban, danger: true, onClick: () => window.confirm('Void this invoice and restore stock?') && voidMutation.mutate() },
@@ -199,6 +199,7 @@ export function InvoiceDetailPage() {
           ]}
         />
       )}
+      {deliveryOpen && <DeliveryNoteModal invoice={invoice} onClose={() => setDeliveryOpen(false)} />}
       {whatsappOpen && <WhatsAppSendModal invoice={invoice} onClose={() => setWhatsappOpen(false)} />}
 
       {numberOpen && (

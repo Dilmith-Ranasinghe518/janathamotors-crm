@@ -41,7 +41,7 @@ class AccountingSync
             'invoice_id' => $invoice->id,
             'invoice_no' => $invoice->invoice_no,
             'payload' => [
-                'actor' => $user ? ['name' => $user->name, 'email' => $user->email] : null,
+                'actor' => $user ? ['name' => $user->name, 'username' => $user->username, 'email' => $user->email] : null,
                 'occurred_at' => now()->toIso8601String(),
                 'invoice' => self::snapshot($invoice),
             ],

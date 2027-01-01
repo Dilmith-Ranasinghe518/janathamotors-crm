@@ -10,13 +10,9 @@ import { PartsFinderButton } from '../components/PartsFinder'
 import { useNetwork } from '../context/NetworkContext'
 import { WhatsAppSendButton, WhatsAppSendModal } from '../components/WhatsAppSend'
 import { printInvoicePdf } from '../lib/printPdf'
+import { DeliveryNoteModal } from '../components/DeliveryNoteModal'
 
 /** A delivery note needs the customer's name plus an address or phone number. */
-function hasDeliveryDetails(inv) {
-  const name = inv.customer_name || inv.customer?.name
-  return Boolean(name && (inv.customer_address || inv.customer?.address || inv.customer_phone || inv.customer?.phone))
-}
-
 const emptyFilters = { status: '', type: '', store_id: '', from: '', to: '' }
 
 export function InvoicesPage() {
@@ -33,6 +29,7 @@ export function InvoicesPage() {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [actionsFor, setActionsFor] = useState(null)
   const [whatsappFor, setWhatsappFor] = useState(null)
+  const [deliveryFor, setDeliveryFor] = useState(null)
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -473,7 +470,7 @@ export function InvoicesPage() {
             { label: 'Print bill', icon: Printer, onClick: () => printBill(actionsFor) },
             { label: 'Bill PDF', icon: FileDown, onClick: () => openPdf(actionsFor) },
             actionsFor.status !== 'cancelled' && { label: 'Send on WhatsApp', icon: MessageCircle, color: '#1fa855', onClick: () => setWhatsappFor(actionsFor) },
-            hasDeliveryDetails(actionsFor) && { label: 'Delivery note', icon: Truck, onClick: () => openPdf(actionsFor, 'delivery') },
+            can('create_invoice') && { label: 'Delivery note', hint: 'Check or edit the details, then open or print', icon: Truck, onClick: () => setDeliveryFor(actionsFor) },
             (actionsFor.customer_tin || actionsFor.customer?.tin) && { label: 'VAT bill', icon: FileDown, onClick: () => openPdf(actionsFor, 'vat') },
             (actionsFor.customer_tin || actionsFor.customer?.tin) && { label: 'Print VAT bill', icon: Printer, onClick: () => printBill(actionsFor, 'vat') },
             { label: 'Edit invoice', icon: Pencil, to: `/invoices/${actionsFor.id}/edit` },
@@ -482,6 +479,7 @@ export function InvoicesPage() {
           ]}
         />
       )}
+      {deliveryFor && <DeliveryNoteModal invoice={deliveryFor} onClose={() => setDeliveryFor(null)} />}
       {whatsappFor && <WhatsAppSendModal invoice={whatsappFor} onClose={() => setWhatsappFor(null)} />}
     </div>
   )

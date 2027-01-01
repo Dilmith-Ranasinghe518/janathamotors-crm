@@ -15,7 +15,7 @@ export function LoginPage() {
   const [searchParams] = useSearchParams()
   const isKickedByMaintenance = searchParams.get('maintenance') === '1'
 
-  const [email, setEmail] = useState('')
+  const [loginName, setLoginName] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -33,7 +33,7 @@ export function LoginPage() {
     setError('')
     setSubmitting(true)
     try {
-      await login(email, password)
+      await login(loginName, password)
       // Only a path inside this app, never another site.
       const from = location.state?.from
       navigate(typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : '/', { replace: true })
@@ -75,11 +75,15 @@ export function LoginPage() {
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input
-            label="Email"
-            type="email"
+            label="Username or email"
+            type="text"
             required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            value={loginName}
+            onChange={(e) => setLoginName(e.target.value)}
           />
           <Input
             label="Password"

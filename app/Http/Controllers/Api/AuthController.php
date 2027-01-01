@@ -15,22 +15,26 @@ class AuthController extends Controller
 
     public function login(Request $request)
     {
+        // "login" is a username or an email; older app versions still send "email".
+        $request->merge(['login' => $request->input('login', $request->input('email'))]);
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
+            'login' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
+        ], [
+            'login.required' => 'Enter your username or email.',
         ]);
 
-        $user = User::where('email', $credentials['email'])->first();
+        $user = User::findForLogin($credentials['login']);
 
         if (! $user || ! Hash::check($credentials['password'], $user->password)) {
             throw ValidationException::withMessages([
-                'email' => ['The provided credentials are incorrect.'],
+                'login' => ['The username/email or password is incorrect.'],
             ]);
         }
 
         if (! $user->is_active) {
             throw ValidationException::withMessages([
-                'email' => ['This account has been deactivated.'],
+                'login' => ['This account has been deactivated.'],
             ]);
         }
 
@@ -39,7 +43,7 @@ class AuthController extends Controller
             $msg = Setting::get('maintenance_message')
                 ?: 'The system is currently in maintenance mode. Only administrators can sign in at this time.';
             throw ValidationException::withMessages([
-                'email' => [$msg],
+                'login' => [$msg],
             ]);
         }
 
@@ -98,6 +102,7 @@ class AuthController extends Controller
         return [
             'id' => $user->id,
             'name' => $user->name,
+            'username' => $user->username,
             'email' => $user->email,
             'is_active' => $user->is_active,
             'roles' => $user->getRoleNames(),

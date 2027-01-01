@@ -448,26 +448,82 @@ class InvoiceController extends Controller
      * Delivery note / parcel label (From: us, To: the customer). The destination comes from the
      * invoice's WhatsApp order if it has one, otherwise from the invoice / customer record.
      */
-    public function deliveryNote(Invoice $invoice)
+    /**
+     * What the delivery note prints: details edited for this invoice first, otherwise the
+     * WhatsApp order's, then the invoice's, then the customer's.
+     */
+    private function deliveryDetails(Invoice $invoice): array
     {
-        $invoice->load('customer');
+        $invoice->loadMissing('customer');
         $order = WhatsappOrder::where('invoice_id', $invoice->id)->latest('id')->first();
 
-        $name = $order?->customer_name ?: ($invoice->customer_name ?: $invoice->customer?->name);
-        $address = $order?->shipping_address ?: ($invoice->customer_address ?: $invoice->customer?->address);
-        $phone = $order?->customer_phone ?: ($invoice->customer_phone ?: $invoice->customer?->phone);
-
-        if (blank($name) || (blank($address) && blank($phone))) {
-            return response()->json([
-                'message' => 'Add the customer\'s name and an address or phone number to the invoice to print a delivery note.',
-            ], 422);
-        }
-
-        $shipping = null;
+        $via = null;
         if ($order) {
             $partner = ['pickme' => 'PickMe', 'uber' => 'Uber', 'bus' => 'Bus', 'dhl' => 'DHL', 'prompt_xp' => 'Prompt XP', 'pronto' => 'Pronto', 'domex' => 'Domex'][$order->shipping_partner] ?? $order->shipping_partner;
             $detail = $order->tracking_no ?: trim(implode(' · ', array_filter([$order->bus_route, $order->vehicle_no, $order->driver_name, $order->driver_mobile])));
-            $shipping = trim($partner.($detail ? " ({$detail})" : ''));
+            $via = trim($partner.($detail ? " ({$detail})" : '')) ?: null;
+        }
+
+        $defaults = [
+            'name' => $order?->customer_name ?: ($invoice->customer_name ?: $invoice->customer?->name),
+            'address' => $order?->shipping_address ?: ($invoice->customer_address ?: $invoice->customer?->address),
+            'phone' => $order?->customer_phone ?: ($invoice->customer_phone ?: $invoice->customer?->phone),
+            'via' => $via,
+        ];
+        $edited = [
+            'name' => $invoice->delivery_name,
+            'address' => $invoice->delivery_address,
+            'phone' => $invoice->delivery_phone,
+            'via' => $invoice->delivery_via,
+        ];
+
+        return [
+            'details' => array_map(fn ($key) => filled($edited[$key]) ? $edited[$key] : $defaults[$key], array_combine(array_keys($defaults), array_keys($defaults))),
+            'defaults' => $defaults,
+            'edited' => collect($edited)->filter(fn ($v) => filled($v))->isNotEmpty(),
+        ];
+    }
+
+    /** The delivery note's details, for the dialog shown before opening it. */
+    public function showDeliveryDetails(Invoice $invoice)
+    {
+        $info = $this->deliveryDetails($invoice);
+
+        return response()->json([...$info['details'], 'defaults' => $info['defaults'], 'edited' => $info['edited']]);
+    }
+
+    /** Save the delivery note's details for this invoice. A value equal to the invoice's own is not stored. */
+    public function updateDeliveryDetails(Request $request, Invoice $invoice)
+    {
+        $data = $request->validate([
+            'name' => ['nullable', 'string', 'max:255'],
+            'address' => ['nullable', 'string', 'max:1000'],
+            'phone' => ['nullable', 'string', 'max:50'],
+            'via' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $defaults = $this->deliveryDetails($invoice)['defaults'];
+        $clean = fn ($v) => ($v = trim((string) $v)) === '' ? null : $v;
+        $store = fn ($key) => ($value = $clean($data[$key] ?? null)) === $clean($defaults[$key]) ? null : $value;
+
+        $invoice->update([
+            'delivery_name' => $store('name'),
+            'delivery_address' => $store('address'),
+            'delivery_phone' => $store('phone'),
+            'delivery_via' => $store('via'),
+        ]);
+
+        return $this->showDeliveryDetails($invoice->fresh());
+    }
+
+    public function deliveryNote(Invoice $invoice)
+    {
+        ['name' => $name, 'address' => $address, 'phone' => $phone, 'via' => $shipping] = $this->deliveryDetails($invoice)['details'];
+
+        if (blank($name) || (blank($address) && blank($phone))) {
+            return response()->json([
+                'message' => 'Add the customer\'s name and an address or phone number to print a delivery note.',
+            ], 422);
         }
 
         $company = $this->companyDetails();

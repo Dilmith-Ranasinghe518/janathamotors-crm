@@ -34,8 +34,9 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false))
   }, [])
 
-  async function login(email, password) {
-    const { data } = await api.post('/login', { email, password })
+  /** login: a username or an email address. */
+  async function login(loginName, password) {
+    const { data } = await api.post('/login', { login: loginName, password })
     localStorage.setItem('jms_token', data.token)
     localStorage.setItem('jms_user', JSON.stringify(data.user))
     // The server answered, so the network is back: leave offline mode unless bills saved

@@ -34,7 +34,7 @@ class LogActivity
         'void' => 'Voided', 'number' => 'Changed number of', 'retry' => 'Retried', 'sync' => 'Sent all invoices to', 'payments' => 'Recorded payment on', 'entries' => 'Recorded stock in for', 'stock-in' => 'Switched Stock In on or off in', 'adjust-stock' => 'Adjusted stock of',
         'move' => 'Moved', 'status' => 'Changed status of', 'import' => 'Imported', 'flush' => 'Flushed',
         'maintenance' => 'Toggled maintenance mode in', 'password' => 'Changed password of',
-        'pdf' => 'Downloaded PDF of', 'whatsapp' => 'Prepared WhatsApp message for', 'delivery-note' => 'Printed delivery note for', 'export' => 'Exported', 'template' => 'Downloaded import template of',
+        'pdf' => 'Downloaded PDF of', 'whatsapp' => 'Prepared WhatsApp message for', 'delivery-note' => 'Printed delivery note for', 'delivery-details' => 'Edited delivery note details for', 'export' => 'Exported', 'template' => 'Downloaded import template of',
     ];
 
     private const HIDDEN_INPUT = ['password', 'password_confirmation', 'current_password', 'token'];
@@ -82,7 +82,7 @@ class LogActivity
             ? $this->describeLogin($request, $status)
             : $this->describe($request, $response, $path);
 
-        $user = $request->user() ?? ($path === 'login' && $status < 400 ? User::where('email', $request->input('email'))->first() : null);
+        $user = $request->user() ?? ($path === 'login' && $status < 400 ? User::findForLogin((string) $request->input('login', $request->input('email'))) : null);
 
         AuditLog::create([
             'user_id' => $user?->id,
@@ -108,7 +108,7 @@ class LogActivity
     {
         return $status < 400
             ? ['auth.login', 'Signed in', null]
-            : ['auth.login_failed', 'Failed sign-in attempt for '.Str::limit((string) $request->input('email'), 100), null];
+            : ['auth.login_failed', 'Failed sign-in attempt for '.Str::limit((string) $request->input('login', $request->input('email')), 100), null];
     }
 
     private function describe(Request $request, Response $response, string $path): array

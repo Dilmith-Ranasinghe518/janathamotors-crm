@@ -449,7 +449,7 @@ export function AppShell() {
             {user && (
               <div className="mb-5 rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 text-xs">
                 <p className="font-semibold text-[var(--ink)]">{user.name}</p>
-                <p className="text-[var(--muted)] truncate">{user.email || user.roles?.[0]}</p>
+                <p className="text-[var(--muted)] truncate">{user.username || user.email || user.roles?.[0]}</p>
               </div>
             )}
 

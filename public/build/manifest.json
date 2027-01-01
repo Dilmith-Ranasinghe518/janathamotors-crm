@@ -8,12 +8,12 @@
     "src": "resources/js/assets/logo.webp"
   },
   "resources/js/main.jsx": {
-    "file": "assets/main-V6ZOqIMN.js",
+    "file": "assets/main-Ca0tAUk8.js",
     "name": "main",
     "src": "resources/js/main.jsx",
     "isEntry": true,
     "css": [
-      "assets/main-n1YuShJU.css"
+      "assets/main-DtNNBwru.css"
     ],
     "assets": [
       "assets/logo-B0idQ6Jw.webp",
