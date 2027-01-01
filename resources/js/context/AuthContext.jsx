@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { api } from '../lib/api'
-import { clearCachedData } from '../lib/offline'
+import { clearCachedData, isOffline, listQueuedBills, setMode } from '../lib/offline'
 
 const AuthContext = createContext(null)
 
@@ -38,6 +38,9 @@ export function AuthProvider({ children }) {
     const { data } = await api.post('/login', { email, password })
     localStorage.setItem('jms_token', data.token)
     localStorage.setItem('jms_user', JSON.stringify(data.user))
+    // The server answered, so the network is back: leave offline mode unless bills saved
+    // offline are still waiting (those are uploaded from the Offline panel first).
+    if (isOffline() && (await listQueuedBills()).length === 0) setMode('online')
     if (data.weak_password) localStorage.setItem('jms_weak_password', '1')
     else localStorage.removeItem('jms_weak_password')
     setUser(data.user)

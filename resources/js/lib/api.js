@@ -28,6 +28,10 @@ function offlineError(config, message) {
   return error
 }
 
+// Signing in always goes to the server: offline mode can't sign anyone in, and the switch
+// back to online mode is inside the app, which the login page can't reach.
+const isLogin = (config) => (config.method || '').toLowerCase() === 'post' && /^\/?login\/?$/.test(config.url || '')
+
 const isInvoiceCreate = (config) =>
   (config.method || '').toLowerCase() === 'post' && /^\/?invoices\/?$/.test(config.url || '')
 
@@ -97,7 +101,7 @@ api.interceptors.request.use((config) => {
   }
 
   // Offline mode: answer from this device instead of the network.
-  if (isOffline() && !config._sync) {
+  if (isOffline() && !config._sync && !isLogin(config)) {
     config.adapter = async (cfg) => {
       if ((cfg.method || 'get').toLowerCase() === 'get') return fromCache(cfg)
       if (isInvoiceCreate(cfg)) return queueInvoice(cfg)
@@ -115,6 +119,10 @@ api.interceptors.response.use(
     return response
   },
   async (error) => {
+    if (isNetworkError(error) && error.config && isLogin(error.config)) {
+      return Promise.reject(offlineError(error.config, "Can't reach the server. Check the internet connection and try again."))
+    }
+
     // The network dropped: switch to offline mode and carry on from this device.
     if (isNetworkError(error) && error.config && !error.config._sync) {
       setMode('offline')
