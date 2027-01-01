@@ -1,6 +1,0 @@
-# --- Janatha Motors invoice links: https://janathamotors.com/b/<code> ---
-# Paste at the TOP of the main website's public_html/.htaccess, above any WordPress
-# or other rules (keep "RewriteEngine On" only once in the file).
-RewriteEngine On
-RewriteRule ^b/([A-Za-z0-9]{10})/?$ bill.php?c=$1 [L,QSA]
-# --- end invoice links ---
