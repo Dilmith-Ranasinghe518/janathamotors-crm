@@ -1,7 +1,7 @@
 <?php
 
 /*
- * The separate accounting system (int.janathamotors.com). Invoices are sent to it by webhook.
+ * The separate accounting system (app.janathamotors.com). Invoices are sent to it by webhook.
  * Leave the URL or secret empty to switch the sync off. The secret must match WEBHOOK_SECRET there.
  */
 return [
