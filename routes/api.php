@@ -28,10 +28,11 @@ use Illuminate\Support\Facades\Route;
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::get('/maintenance-status', [SettingController::class, 'publicStatus']);
 // Janatha Accounts sending stock: signed with the accounting secret, no user login.
-Route::prefix('accounts-link')->middleware('throttle:60,1')->controller(\App\Http\Controllers\Api\AccountsStockController::class)->group(function () {
+Route::prefix('accounts-link')->middleware('throttle:120,1')->controller(\App\Http\Controllers\Api\AccountsStockController::class)->group(function () {
     Route::get('/stores', 'linkStores');
     Route::post('/dispatches', 'linkDispatch');
     Route::post('/dispatches/{uuid}/cancel', 'linkCancel');
+    Route::post('/products/lookup', 'linkLookup');
 });
 // Bill PDF for customers, from the signed link sent on WhatsApp (no sign-in; the signature is checked).
 Route::get('/shared-bill/{code}', [InvoiceController::class, 'proxiedPdf'])->where('code', \App\Models\InvoiceShareLink::CODE_PATTERN)->middleware('throttle:120,1');

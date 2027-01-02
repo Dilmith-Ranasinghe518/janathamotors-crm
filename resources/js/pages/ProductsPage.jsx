@@ -13,6 +13,7 @@ import {
   AlertCircle,
   FileText,
   QrCode,
+  Barcode,
   Trash2,
   ChevronUp,
   ChevronDown,
@@ -262,13 +263,13 @@ export function ProductsPage() {
   }
 
   // Prints QR labels for every product matching the current filters, across all result pages.
-  async function handlePrintQrSheet() {
+  async function handlePrintQrSheet(kind = 'qr') {
     const win = window.open('', '_blank')
     if (!win) {
       alertDialog('Allow pop-ups for this site in the browser, then try again.', { title: 'Pop-ups are blocked', tone: 'info' })
       return
     }
-    win.document.write('<p style="font-family:sans-serif;padding:24px">Preparing QR labels…</p>')
+    win.document.write(`<p style="font-family:sans-serif;padding:24px">Preparing ${kind === 'qr' ? 'QR' : 'barcode'} labels…</p>`)
     try {
       setIsPrintingQr(true)
       const all = []
@@ -298,7 +299,7 @@ export function ProductsPage() {
         alertDialog('Change or clear the filters, then print again.', { title: 'No products match the filters', tone: 'info' })
         return
       }
-      printQrSheet(all, win)
+      printQrSheet(all, win, kind)
     } catch (err) {
       win.close()
       alertDialog(apiErrorMessage(err, 'Could not load products for the QR sheet.'))
@@ -423,13 +424,24 @@ export function ProductsPage() {
 
               <Button
                 variant="secondary"
-                onClick={handlePrintQrSheet}
+                onClick={() => handlePrintQrSheet('qr')}
                 disabled={isPrintingQr}
                 className="flex items-center gap-1.5"
                 title="Print QR labels for all listed products (63 per A4 page)"
               >
                 <QrCode className="h-4 w-4" />
                 <span>{isPrintingQr ? 'Preparing…' : 'QR Sheet'}</span>
+              </Button>
+
+              <Button
+                variant="secondary"
+                onClick={() => handlePrintQrSheet('barcode')}
+                disabled={isPrintingQr}
+                className="flex items-center gap-1.5"
+                title="Print barcode labels for all listed products (48 per A4 page)"
+              >
+                <Barcode className="h-4 w-4" />
+                <span>{isPrintingQr ? 'Preparing…' : 'Barcode Sheet'}</span>
               </Button>
 
               <Button

@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['accounts_dispatch_id', 'part_no', 'name', 'unit', 'cost_price', 'selling_price', 'quantity', 'product_id', 'created_product'])]
+#[Fillable(['accounts_dispatch_id', 'part_no', 'name', 'unit', 'cost_price', 'selling_price', 'quantity', 'category', 'brand', 'product_id', 'created_product'])]
 class AccountsDispatchItem extends Model
 {
     protected function casts(): array

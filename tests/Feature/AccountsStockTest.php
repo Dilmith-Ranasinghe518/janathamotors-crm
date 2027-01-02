@@ -163,6 +163,34 @@ class AccountsStockTest extends TestCase
         $this->assertSame(0, StockLedger::where('reference_id', '<>', AccountsDispatch::where('uuid', $done['uuid'])->value('id'))->count());
     }
 
+    public function test_accounts_can_look_up_crm_products_by_code_label_or_words(): void
+    {
+        $brakes = \App\Models\Category::create(['name' => 'Brakes']);
+        Product::create(['name' => 'Brake pad front', 'part_no' => 'BP-100', 'item_no' => '1', 'item_code' => '4400', 'cost_price' => 1000, 'selling_price' => 2000, 'category_id' => $brakes->id, 'shelf_location' => 'A1']);
+        Product::create(['name' => 'Clutch cable', 'part_no' => 'CC-9', 'item_no' => '2', 'item_code' => '4401', 'cost_price' => 400, 'selling_price' => 800]);
+
+        $this->signed('POST', '/api/accounts-link/products/lookup', ['q' => 'bp-100'])->assertOk()
+            ->assertJsonPath('exact', true)->assertJsonPath('products.0.item_code', '4400')->assertJsonPath('products.0.category', 'Brakes')->assertJsonPath('products.0.shelf_location', 'A1');
+        // A scanned CRM label.
+        $this->signed('POST', '/api/accounts-link/products/lookup', ['q' => 'Item Code: 4401 | Item: Clutch cable | Store: JMS-01'])->assertOk()->assertJsonPath('products.0.part_no', 'CC-9');
+        $this->signed('POST', '/api/accounts-link/products/lookup', ['q' => 'clutch'])->assertOk()->assertJsonPath('exact', false)->assertJsonPath('products.0.item_code', '4401');
+        $this->postJson('/api/accounts-link/products/lookup', ['q' => 'clutch'])->assertUnauthorized();
+    }
+
+    public function test_new_products_get_an_existing_category_and_brand_by_name(): void
+    {
+        $brakes = \App\Models\Category::create(['name' => 'Brakes']);
+        $body = $this->dispatchBody();
+        $body['items'][1] += ['category' => ' brakes ', 'brand' => 'Nobody makes this'];
+        $this->signed('POST', '/api/accounts-link/dispatches', $body)->assertCreated();
+        $this->staff();
+        $this->postJson('/api/accounts-stock/'.AccountsDispatch::sole()->id.'/receive')->assertOk();
+
+        $new = Product::where('part_no', 'NEW-9')->sole();
+        $this->assertSame([$brakes->id, null], [$new->category_id, $new->brand_id]);
+        $this->assertSame(1, \App\Models\Category::count(), 'No category is made up.');
+    }
+
     public function test_only_staff_who_manage_stock_can_see_or_receive_it(): void
     {
         $this->signed('POST', '/api/accounts-link/dispatches', $this->dispatchBody())->assertCreated();

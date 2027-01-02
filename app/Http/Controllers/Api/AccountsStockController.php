@@ -54,6 +54,8 @@ class AccountsStockController extends Controller
             'items.*.cost_price' => ['required', 'numeric', 'min:0', 'max:9999999999'],
             'items.*.selling_price' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'items.*.category' => ['nullable', 'string', 'max:255'],
+            'items.*.brand' => ['nullable', 'string', 'max:255'],
         ]);
 
         // A repeat of a send that already arrived (e.g. the reply was lost): answer the same way.
@@ -82,6 +84,8 @@ class AccountsStockController extends Controller
                     'cost_price' => $item['cost_price'],
                     'selling_price' => $item['selling_price'] ?? null,
                     'quantity' => $item['quantity'],
+                    'category' => $item['category'] ?? null,
+                    'brand' => $item['brand'] ?? null,
                 ]);
             }
 
@@ -89,6 +93,46 @@ class AccountsStockController extends Controller
         });
 
         return response()->json(['status' => 'pending', 'id' => $dispatch->id], 201);
+    }
+
+    /**
+     * Find CRM products for Accounts, so a new Accounts item can be filled in from the CRM.
+     * An exact Item Code / Part No / Item No (or a scanned QR or barcode) comes first, then the
+     * best matches of the smart search.
+     */
+    public function linkLookup(Request $request)
+    {
+        $this->verify($request);
+        $q = trim((string) $request->validate(['q' => ['required', 'string', 'max:255']])['q']);
+        if (preg_match('/Item Code:\s*([^|]+)/i', $q, $m)) {
+            $q = trim($m[1]);
+        }
+
+        $columns = ['id', 'item_no', 'item_code', 'part_no', 'name', 'unit', 'cost_price', 'selling_price', 'reorder_level', 'shelf_location', 'compatible_models', 'category_id', 'brand_id', 'store_id', 'is_active'];
+        $exact = Product::query()->where(fn ($w) => $w->where('item_code', $q)->orWhere('item_no', $q)->orWhereRaw('LOWER(TRIM(part_no)) = ?', [mb_strtolower($q)]))
+            ->orderByRaw('item_code = ? desc', [$q])->limit(5)->get($columns);
+        $ranked = $exact->isNotEmpty() ? collect() : collect(array_keys(array_slice(\App\Support\ProductSearch::rank($q), 0, 10, true)));
+        $found = $exact->isNotEmpty() ? $exact : Product::whereIn('id', $ranked)->get($columns)->sortBy(fn ($p) => $ranked->search($p->id))->values();
+        $found->load(['category:id,name', 'brand:id,name', 'store:id,code']);
+
+        return response()->json([
+            'exact' => $exact->isNotEmpty(),
+            'products' => $found->map(fn ($p) => [
+                'item_code' => $p->item_code ?: $p->item_no,
+                'part_no' => $p->part_no,
+                'name' => $p->name,
+                'unit' => $p->unit,
+                'cost_price' => (float) $p->cost_price,
+                'selling_price' => (float) $p->selling_price,
+                'reorder_level' => $p->reorder_level,
+                'category' => $p->category?->name,
+                'brand' => $p->brand?->name,
+                'shelf_location' => $p->shelf_location,
+                'compatible_models' => $p->compatible_models,
+                'store' => $p->store?->code,
+                'is_active' => (bool) $p->is_active,
+            ])->values(),
+        ]);
     }
 
     /**
@@ -191,7 +235,11 @@ class AccountsStockController extends Controller
                     ->first();
 
                 if (! $product) {
+                    // Category and brand only if the CRM already has one by that name: none are made up here.
+                    $named = fn (string $model, ?string $name) => $name ? $model::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim($name))])->value('id') : null;
                     $product = Product::create([
+                        'category_id' => $named(\App\Models\Category::class, $item->category),
+                        'brand_id' => $named(\App\Models\Brand::class, $item->brand),
                         'part_no' => $item->part_no,
                         'name' => $item->name,
                         'unit' => $item->unit ?: 'pc',
